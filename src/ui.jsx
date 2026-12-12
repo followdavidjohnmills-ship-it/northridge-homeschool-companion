@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react'
+import { Avatar } from './avatars.jsx'
+
+export function Check({ checked, onChange, label, big = false }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={checked} aria-label={label} className={`check ${checked ? 'on' : ''} ${big ? 'big' : ''}`} onClick={onChange}>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 17.5l6.200 6.500L26 8.500" /></svg>
+    </button>
+  )
+}
+
+export function Modal({ title, onClose, children, wide = false }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <header><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+let toastSet = null
+export function toast(msg, action) { toastSet?.({ msg, action, id: Date.now() }) }
+export function ToastHost() {
+  const [t, setT] = useState(null)
+  toastSet = setT
+  useEffect(() => { if (!t) return; const h = setTimeout(() => setT(null), t.action ? 8000 : 3200); return () => clearTimeout(h) }, [t])
+  if (!t) return null
+  return (
+    <div className="toast" role="status" key={t.id}>
+      <span>{t.msg}</span>
+      {t.action && <button onClick={() => { t.action.fn(); setT(null) }}>{t.action.label}</button>}
+    </div>
+  )
+}
+
+export function KidTabs({ kids, value, onChange, all = false }) {
+  if (kids.length <= 1 && !all) return null
+  return (
+    <div className="kid-tabs" role="tablist" aria-label="Choose a child">
+      {all && <button role="tab" aria-selected={value === 'all'} className={value === 'all' ? 'on' : ''} onClick={() => onChange('all')}><span className="all-dot">All</span><span>Everyone</span></button>}
+      {kids.map((k) => (
+        <button key={k.id} role="tab" aria-selected={value === k.id} className={value === k.id ? 'on' : ''} onClick={() => onChange(k.id)}>
+          <Avatar id={k.avatar} size={30} /><span>{k.nick}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Field({ label, hint, children }) {
+  return (<label className="field"><span className="field-label">{label}</span>{children}{hint && <span className="hint">{hint}</span>}</label>)
+}
+
+export function DayPicker({ value, onChange, allowed = [1, 2, 3, 4, 5, 6, 0] }) {
+  const names = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 0: 'Sun' }
+  return (
+    <div className="day-picker">
+      {allowed.map((d) => (
+        <button type="button" key={d} aria-pressed={value.includes(d)} className={value.includes(d) ? 'on' : ''} onClick={() => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d].sort())}>{names[d]}</button>
+      ))}
+    </div>
+  )
+}
+
+const PATHS = {
+  x: 'M6 6l12 12M18 6L6 18',
+  today: 'M5 4h14a1 1 0 011 1v15a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM8 2v4M16 2v4M8 13l3 3 5-6',
+  week: 'M4 5h16v15H4zM4 10h16M9 5v15M15 5v15',
+  print: 'M7 8V3h10v5M7 17H4v-7a2 2 0 012-2h12a2 2 0 012 2v7h-3M7 14h10v7H7z',
+  folder: 'M3 6a1 1 0 011-1h5l2 2h8a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 16l3-3 2 2 3-4',
+  more: 'M4 7h16M4 12h16M4 17h16',
+  camera: 'M4 8h3l2-3h6l2 3h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1zM12 17a3.500 3.500 0 100-7 3.500 3.500 0 000 7z',
+  plus: 'M12 5v14M5 12h14',
+  left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7',
+  trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  loop: 'M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5',
+  umbrella: 'M12 3v2M3 13a9 9 0 0118 0zM12 13v6a2 2 0 01-4 0',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+}
+export function Icon({ name, size = 22 }) {
+  return (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'grip' ? 2.6 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>)
+}

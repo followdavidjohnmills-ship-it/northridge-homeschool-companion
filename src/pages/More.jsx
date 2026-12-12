@@ -1,0 +1,166 @@
+import { useRef, useState } from 'react'
+import { Avatar } from '../avatars.jsx'
+import { NORTHRIDGE_LINKS, RHYTHMS, US_STATES, gradeLabel } from '../data.js'
+import { blobToDataURL, clearPhotos, dataURLToBlob, getPhoto, putPhoto } from '../photos.js'
+import SubjectEditor from '../SubjectEditor.jsx'
+import { DAY_NAMES, attendanceDays, attKey, blankState, completedLog, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, toCSV, today, uid, undo, update, useStore } from '../store.js'
+import { DayPicker, Field, Icon, Modal, toast } from '../ui.jsx'
+import { KidFields } from './Setup.jsx'
+
+function KidModal({ kid, onClose }) {
+  const [k, setK] = useState(kid || { id: uid(), nick: '', avatar: 'n1', grade: '1' })
+  const save = () => { update((d) => { const i = d.kids.findIndex((x) => x.id === k.id); const clean = { ...k, nick: k.nick.trim() }; if (i >= 0) d.kids[i] = clean; else { d.kids.push(clean); ensureLoop(d, k.id) } }); onClose() }
+  const remove = () => {
+    update((d) => {
+      d.kids = d.kids.filter((x) => x.id !== k.id); d.subjects = d.subjects.filter((x) => x.kidId !== k.id); d.items = d.items.filter((x) => x.kidId !== k.id)
+      d.loopLog = d.loopLog.filter((x) => x.kidId !== k.id); d.books = d.books.filter((x) => x.kidId !== k.id); d.samples = d.samples.filter((x) => x.kidId !== k.id); delete d.loop[k.id]
+      Object.keys(d.attendance).forEach((key) => key.startsWith(k.id + '|') && delete d.attendance[key])
+    }, { undoable: true })
+    toast(`${k.nick} and their records were removed`, { label: 'Undo', fn: undo }); onClose()
+  }
+  return (
+    <Modal title={kid ? `Edit ${kid.nick}` : 'Add a child'} onClose={onClose}>
+      <p className="hint">Nickname and avatar only. Please do not enter a real name or birthday</p>
+      <KidFields kid={k} onChange={setK} />
+      <div className="modal-actions">{kid && <button className="btn danger" onClick={remove}>Remove child</button>}<button className="btn primary" disabled={!k.nick.trim()} onClick={save}>{kid ? 'Save' : 'Add child'}</button></div>
+    </Modal>
+  )
+}
+
+export default function More() {
+  const s = useStore()
+  const [kidModal, setKidModal] = useState(null)
+  const [subModal, setSubModal] = useState(null)
+  const [hol, setHol] = useState({ start: '', end: '', label: '' })
+  const [confirmReset, setConfirmReset] = useState(false)
+  const fileRef = useRef()
+  const fam = (patch, rebuild = false) => update((d) => { Object.assign(d.family, patch); if (rebuild) rebuildAll(d, today()) })
+
+  function exportAttendance() {
+    const rows = [['Child', 'Date', 'Present', 'Hours']]
+    s.kids.forEach((k) => attendanceDays(s, k.id).forEach((d) => rows.push([k.nick, d, 'Yes', s.attendance[attKey(k.id, d)]?.hours ?? ''])))
+    download('attendance.csv', toCSV(rows))
+  }
+  function exportLessons() {
+    const rows = [['Child', 'Date', 'Subject', 'Lesson', 'Curriculum']]
+    s.kids.forEach((k) => completedLog(s, k.id).forEach((e) => rows.push([k.nick, e.date, e.subject, e.title, e.curriculum])))
+    download('completed-lessons.csv', toCSV(rows))
+  }
+  function exportBooks() {
+    const rows = [['Child', 'Date', 'Title', 'Author', 'Pages or minutes']]
+    s.books.forEach((b) => rows.push([s.kids.find((k) => k.id === b.kidId)?.nick, b.date, b.title, b.author, b.amount]))
+    s.trips.forEach((t) => rows.push([(t.kids || []).map((id) => s.kids.find((k) => k.id === id)?.nick).join(' and '), t.date, `Field trip: ${t.place}`, '', t.notes]))
+    download('books-and-field-trips.csv', toCSV(rows))
+  }
+  async function backup() {
+    const photos = {}
+    for (const x of s.samples) { const b = await getPhoto(x.id).catch(() => null); if (b) photos[x.id] = await blobToDataURL(b) }
+    download(`homeschool-companion-backup-${today()}.json`, JSON.stringify({ app: 'nhc', v: 1, state: getState(), photos }), 'application/json')
+  }
+  async function restore(e) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text())
+      if (data.app !== 'nhc' || !data.state) throw new Error('not a backup')
+      for (const [id, url] of Object.entries(data.photos || {})) await putPhoto(id, await dataURLToBlob(url))
+      replaceState(data.state); toast('Backup restored')
+    } catch { toast('That file is not a Homeschool Companion backup') }
+  }
+
+  return (
+    <div className="page more">
+      <header className="page-head"><h1>More</h1></header>
+
+      <section className="card">
+        <h2>Kids</h2>
+        <ul className="rec-list">{s.kids.map((k) => <li key={k.id}><Avatar id={k.avatar} size={40} /><span><strong>{k.nick}</strong><span>{gradeLabel(k.grade)}</span></span><button className="btn small" onClick={() => setKidModal(k)}>Edit</button></li>)}</ul>
+        <button className="btn ghost" onClick={() => setKidModal('new')}><Icon name="plus" size={18} /> Add a child</button>
+      </section>
+
+      <section className="card">
+        <h2>Subjects and curricula</h2>
+        {s.kids.map((k) => (
+          <div key={k.id} className="sub-group">
+            <h3><Avatar id={k.avatar} size={24} /> {k.nick}</h3>
+            <ul className="rec-list">
+              {s.subjects.filter((x) => x.kidId === k.id).map((sub) => {
+                const done = s.items.filter((it) => it.subjectId === sub.id && it.done).length + s.loopLog.filter((l) => l.subjectId === sub.id).length
+                return (<li key={sub.id}><i className="dot" style={{ background: sub.color }} /><span><strong>{sub.name}</strong><span>{[sub.curriculum, sub.mode === 'loop' ? 'Loop' : sub.days.map((d) => DAY_NAMES[d]).join(' '), sub.plan.type !== 'open' ? `next: ${lessonTitle(sub, done) || 'finished'}` : ''].filter(Boolean).join(', ')}</span></span><button className="btn small" onClick={() => setSubModal({ subjectId: sub.id })}>Edit</button></li>)
+              })}
+            </ul>
+            <button className="btn ghost" onClick={() => setSubModal({ kidId: k.id })}><Icon name="plus" size={18} /> Add a subject for {k.nick}</button>
+          </div>
+        ))}
+      </section>
+
+      <section className="card">
+        <h2>School year</h2>
+        <div className="row">
+          <Field label="First day"><input type="date" value={s.family.yearStart} onChange={(e) => e.target.value && fam({ yearStart: e.target.value })} /></Field>
+          <Field label="Last day"><input type="date" value={s.family.yearEnd} onChange={(e) => e.target.value && fam({ yearEnd: e.target.value }, true)} /></Field>
+        </div>
+        <span className="field-label">School days</span>
+        <DayPicker value={s.family.schoolDays} onChange={(days) => days.length && update((d) => { d.family.schoolDays = days; d.subjects.forEach((sub) => { const keep = sub.days.filter((x) => days.includes(x)); sub.days = keep.length ? keep : days.slice(0, 1) }); rebuildAll(d, today()) })} />
+        <Field label="Family rhythm"><select value={s.family.rhythm} onChange={(e) => fam({ rhythm: e.target.value })}>{RHYTHMS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+        <span className="field-label">Holidays and breaks</span>
+        {s.family.holidays.length > 0 && <ul className="rec-list">{s.family.holidays.map((h) => <li key={h.id}><span><strong>{h.label || 'Day off'}</strong><span>{fmt(h.start, { month: 'short', day: 'numeric' })}{h.end && h.end !== h.start ? ` to ${fmt(h.end, { month: 'short', day: 'numeric' })}` : ''}</span></span><button className="icon-btn" aria-label="Remove holiday" onClick={() => update((d) => { d.family.holidays = d.family.holidays.filter((x) => x.id !== h.id); rebuildAll(d, today()) })}><Icon name="trash" size={18} /></button></li>)}</ul>}
+        <div className="row holiday-add">
+          <Field label="Name"><input value={hol.label} onChange={(e) => setHol({ ...hol, label: e.target.value })} placeholder="Christmas break" /></Field>
+          <Field label="From"><input type="date" value={hol.start} onChange={(e) => setHol({ ...hol, start: e.target.value })} /></Field>
+          <Field label="To"><input type="date" value={hol.end} min={hol.start} onChange={(e) => setHol({ ...hol, end: e.target.value })} /></Field>
+        </div>
+        <button className="btn" disabled={!hol.start} onClick={() => { update((d) => { d.family.holidays.push({ id: uid(), start: hol.start, end: hol.end && hol.end >= hol.start ? hol.end : hol.start, label: hol.label.trim() }); d.family.holidays.sort((a, b) => (a.start < b.start ? -1 : 1)); rebuildAll(d, today()) }); setHol({ start: '', end: '', label: '' }); toast('Break added. Lessons moved around it') }}>Add break</button>
+      </section>
+
+      <section className="card">
+        <h2>Records</h2>
+        <div className="row">
+          <Field label="State"><select value={s.family.state} onChange={(e) => fam({ state: e.target.value })}><option value="">Not set</option>{US_STATES.map((x) => <option key={x}>{x}</option>)}</select></Field>
+          <Field label="Days goal for the year" hint="Your own target. Many families use 180"><input type="number" min="0" inputMode="numeric" value={s.family.goalDays} onChange={(e) => fam({ goalDays: Math.max(0, parseInt(e.target.value, 10) || 0) })} /></Field>
+        </div>
+        <label className="switch-row"><input type="checkbox" checked={s.family.autoAttend} onChange={(e) => fam({ autoAttend: e.target.checked })} /> Count a school day when the first lesson is checked off</label>
+        <span className="field-label">When Life Happened is tapped</span>
+        <div className="seg" role="radiogroup" aria-label="Life Happened behavior">
+          <button role="radio" aria-checked={s.family.lifeMode === 'shift'} className={s.family.lifeMode === 'shift' ? 'on' : ''} onClick={() => fam({ lifeMode: 'shift' })}>Shift each subject back</button>
+          <button role="radio" aria-checked={s.family.lifeMode === 'stack'} className={s.family.lifeMode === 'stack' ? 'on' : ''} onClick={() => fam({ lifeMode: 'stack' })}>Double up next day</button>
+        </div>
+        <p className="hint">{s.family.lifeMode === 'shift' ? 'Unfinished lessons slide to that subject\'s next day and everything behind them follows in order. No day doubles up and other subjects stay put' : 'Unfinished lessons land on the next school day on top of what is already there. The rest of the plan does not move'}</p>
+      </section>
+
+      <section className="card">
+        <h2>Your data</h2>
+        <p className="hint">Everything is saved on this device and belongs to you. Nothing is sent to Northridge. Take a backup now and then, and use it to move to another device</p>
+        <div className="btn-wrap">
+          <button className="btn" onClick={exportAttendance}>Attendance CSV</button>
+          <button className="btn" onClick={exportLessons}>Completed lessons CSV</button>
+          <button className="btn" onClick={exportBooks}>Books and trips CSV</button>
+          <a className="btn" href="#print">PDF pages in Print Studio</a>
+        </div>
+        <div className="btn-wrap">
+          <button className="btn primary" onClick={backup}>Download full backup</button>
+          <button className="btn" onClick={() => fileRef.current.click()}>Restore from backup</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={restore} />
+          <button className="btn danger" onClick={() => setConfirmReset(true)}>Erase everything</button>
+        </div>
+      </section>
+
+      {NORTHRIDGE_LINKS.length > 0 && (
+        <section className="card quiet">
+          <label className="switch-row"><input type="checkbox" checked={s.family.showLinks} onChange={(e) => fam({ showLinks: e.target.checked })} /> Show Northridge links</label>
+          {s.family.showLinks && <ul className="links">{NORTHRIDGE_LINKS.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></li>)}</ul>}
+        </section>
+      )}
+      <p className="fine center">Northridge Homeschool Companion, preview build</p>
+
+      {kidModal && <KidModal kid={kidModal === 'new' ? null : kidModal} onClose={() => setKidModal(null)} />}
+      {subModal && <SubjectEditor {...subModal} onClose={() => setSubModal(null)} />}
+      {confirmReset && (
+        <Modal title="Erase everything on this device" onClose={() => setConfirmReset(false)}>
+          <p>This removes every child, lesson, record and photo saved in this browser. It cannot be undone. Download a backup first if you might want it back</p>
+          <div className="modal-actions"><button className="btn" onClick={() => setConfirmReset(false)}>Keep my data</button><button className="btn danger" onClick={() => { clearPhotos().catch(() => {}); replaceState(blankState()); location.hash = '' }}>Erase everything</button></div>
+        </Modal>
+      )}
+    </div>
+  )
+}
