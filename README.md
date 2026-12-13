@@ -44,7 +44,9 @@ npm run dev       # local development
 npm run build     # production build in dist/
 ```
 
-Pushing to `main` builds and publishes the site through `.github/workflows/deploy.yml`.
+Pushing to `main` builds the site and publishes it to the `gh-pages` branch through
+`.github/workflows/deploy.yml`. GitHub Pages serves that branch at
+https://followdavidjohnmills-ship-it.github.io/northridge-homeschool-companion/
 The build uses relative paths, so `dist/` also works on Cloudflare Pages or inside an
 iPhone app wrapper without changes.
 
