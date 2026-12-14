@@ -16,7 +16,7 @@ A new **Lessons** tab. A parent makes a lesson four ways:
    vocabulary words, 3 to 5 talk questions, a short activity and the quiz.
 4. **Your own topic.** Any topic, grade and time (15, 20, 30 or 45 minutes).
 
-Every lesson has a goal, a short teach section, guided practice (with hints), independent practice,
+Every lesson has an "I can" goal (for example "I can explain how gas pressure makes a volcano erupt"), a short teach section, guided practice (with hints), independent practice,
 a 3 to 5 question check, an answer key for the parent, tips for the parent, and an activity or talk
 questions where they fit.
 
@@ -28,6 +28,8 @@ Then:
   it has a Start button. Life Happened moves it to the next school day like any other lesson.
 - **The child's view** goes Learn, Try it together (hint and answer buttons), Your turn (answers stay
   with the parent), Activity or Talk about it, then the Check one question at a time with feedback.
+- **I can self check.** At the end the child sees the I can goal again and taps I can do it, Almost
+  or Not yet. The printed lesson has the same three circles to color.
 - **Results feed the portfolio.** Finishing marks the lesson done on Today, counts the day for
   attendance, and adds the score to the new Portfolio > Lessons tab. Quick checks are listed there
   too. Finished lessons appear in the daily activity log on the printed Attendance and Portfolio
@@ -115,7 +117,7 @@ sample lesson and a sample quick check so the whole flow can be tried.
 ## Tests
 
 `tests/make-a-lesson.mjs` runs the built app against the Worker (`wrangler dev`) and a stand-in for
-Claude that records every request. 42 checks at laptop, iPad and phone sizes, including: the review
+Claude that records every request. 47 checks at laptop and phone sizes (42 before the I can change, also run at iPad size), including: the review
 step comes first, no nickname is ever sent, a typed nickname is swapped out, a covered name arrives
 blacked out, photos are shrunk, uploads are not kept, the monthly limit stops at 20, and a failed
 lesson is not counted.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import SampleModal from '../SampleModal.jsx'
 import { deletePhoto, photoURL } from '../photos.js'
-import { attKey, attendanceDays, attendanceHours, fmt, isHoliday, markPresent, today, uid, undo, update, useStore, ymd } from '../store.js'
+import { FEELINGS, attKey, attendanceDays, attendanceHours, fmt, isHoliday, markPresent, today, uid, undo, update, useStore, ymd } from '../store.js'
 import { Field, Icon, KidTabs, Modal, toast } from '../ui.jsx'
 
 function Thumb({ id, ...rest }) {
@@ -122,7 +122,7 @@ function MadeLessons({ s, kid }) {
   if (!results.length && !checks.length) return <p className="empty-line">Lessons {kid.nick} finishes from Make a Lesson show up here with their check scores</p>
   return (
     <div>
-      {results.length > 0 && <ul className="rec-list">{results.map((r) => { const l = s.lessons.find((x) => x.id === r.lessonId); return <li key={r.id}><span><strong>{l?.lesson.title || 'Removed lesson'}</strong><span>{[fmt(r.date, { month: 'short', day: 'numeric' }), l?.lesson.subject, `check ${r.right} of ${r.total}`].filter(Boolean).join(', ')}</span></span><b className="score-chip">{r.total ? Math.round((r.right / r.total) * 100) : 0}%</b></li> })}</ul>}
+      {results.length > 0 && <ul className="rec-list">{results.map((r) => { const l = s.lessons.find((x) => x.id === r.lessonId); return <li key={r.id}><span><strong>{l?.lesson.title || 'Removed lesson'}</strong><span>{[fmt(r.date, { month: 'short', day: 'numeric' }), l?.lesson.subject, `check ${r.right} of ${r.total}`, r.feel ? `felt: ${FEELINGS[r.feel]}` : ''].filter(Boolean).join(', ')}</span></span><b className="score-chip">{r.total ? Math.round((r.right / r.total) * 100) : 0}%</b></li> })}</ul>}
       {checks.length > 0 && (<><h3 className="sub-h">Quick checks</h3><ul className="rec-list">{checks.map((l) => <li key={l.id}><span><strong>{l.check.subject} quick check</strong><span>{[fmt(l.check.date, { month: 'short', day: 'numeric' }), `${l.check.right} of ${l.check.total} right`, `weakest: ${l.check.weakest}`].join(', ')}</span></span></li>)}</ul></>)}
     </div>
   )

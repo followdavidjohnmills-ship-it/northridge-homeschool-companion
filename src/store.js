@@ -307,6 +307,9 @@ export function planLesson(lessonId, kidId, date = today()) {
   })
   return itemId
 }
+// The child's own rating of the "I can" goal at the end: yes, almost or notyet.
+export const FEELINGS = { yes: 'I can do it', almost: 'Almost', notyet: 'Not yet' }
+export function rateLesson(itemId, feel) { update((d) => { const r = d.results.find((x) => x.itemId === itemId); if (r) r.feel = feel }) }
 export function finishLesson({ itemId, lessonId, kidId, right, total, answers }) {
   update((d) => {
     let it = d.items.find((x) => x.id === itemId)
@@ -314,7 +317,9 @@ export function finishLesson({ itemId, lessonId, kidId, right, total, answers })
     it.done = true
     it.doneOn = today()
     d.results = d.results.filter((r) => r.itemId !== it.id)
-    d.results.push({ id: uid(), itemId: it.id, lessonId, kidId, date: today(), right, total, answers })
+    d.results.push({ id: uid(), itemId: it.id, lessonId, kidId, date: today(), right, total, answers, feel: null })
+    itemId = it.id
     if (d.family.autoAttend) markPresent(d, kidId, today())
   })
+  return itemId
 }

@@ -418,3 +418,13 @@ body.no-scroll { overflow: hidden; }
 .make-link { display: flex; align-items: center; gap: .5rem; justify-content: center; margin: 1.2rem 0 0; color: var(--blue); font-weight: 700; font-size: .92rem; text-decoration: none; }
 .score-chip { font-size: .85rem; background: var(--line-2); border-radius: 999px; padding: .2rem .6rem; align-self: center; }
 .sub-h { margin: 1.2rem 0 .4rem; font-size: 1rem; }
+/* I can self check */
+.feel { border: 1.5px solid var(--line); border-radius: 16px; padding: .9rem; margin: 1rem auto; max-width: 520px; }
+.feel-goal { font-weight: 800; font-size: 1.12rem; margin: 0 0 .3rem; }
+.feel-q { color: var(--ink-2); margin: 0 0 .6rem; }
+.feel-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.feel-btn { display: grid; justify-items: center; gap: .35rem; padding: .7rem .4rem; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; font-size: .98rem; }
+.feel-btn i { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid currentColor; }
+.feel-btn.yes i { background: var(--green-soft); color: var(--green); } .feel-btn.almost i { background: #fff4db; color: #a36b00; } .feel-btn.notyet i { background: var(--red-soft); color: var(--red); }
+.feel-btn.on.yes { border-color: var(--green); background: var(--green-soft); } .feel-btn.on.almost { border-color: #a36b00; background: #fff4db; } .feel-btn.on.notyet { border-color: var(--red); background: var(--red-soft); }
+.player-done h3 { text-align: center; margin: .6rem 0 .2rem; }

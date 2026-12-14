@@ -18,7 +18,7 @@ export const LESSON_SCHEMA = obj({
   title: str('Short lesson title, no period at the end'),
   subject: str('Subject, for example Math, Science, Reading'),
   skill: str('The one skill this lesson teaches, in a few words'),
-  goal: str('One sentence starting with "You will" saying what the child will be able to do'),
+  goal: str('The lesson goal as an "I can" statement the child can say: starts with "I can", one short sentence in kid friendly words, names the skill, no period at the end. Example: I can explain how gas pressure makes a volcano erupt'),
   teach: arr({ type: 'string' }, 'The short teach section, 2 to 4 short paragraphs written to the child, with one worked example where it fits'),
   vocab: arr(obj({ word: str('Word or term'), meaning: str('Kid friendly meaning, one sentence') }), 'Key words. 4 to 8 for a book lesson, 0 to 5 otherwise'),
   guided: arr(obj({ prompt: str('A practice item done together with the parent'), hint: str('A nudge that does not give the answer away'), answer: str('The correct answer, with the working for math') }), '2 to 4 guided practice items, easiest first'),

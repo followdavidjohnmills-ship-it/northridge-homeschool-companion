@@ -138,6 +138,13 @@ function choiceQ(q) {
   const answer = Math.max(0, Math.min(3, Math.trunc(Number(q.answer)) || 0))
   return { question: s(q.question, 400), choices, answer, ...(q.explain !== undefined ? { explain: s(q.explain, 300) } : {}), ...(q.skill !== undefined ? { skill: s(q.skill, 60) } : {}) }
 }
+// Goals are "I can" statements (Dec 14). If the model words it another way, it is turned around.
+export function iCan(g) {
+  const t = String(g || '').trim().replace(/\.+$/, '')
+  if (!t || /^i can\b/i.test(t)) return t.replace(/^i can/i, 'I can')
+  const m = /^(?:you will(?: be able to)?|students? will(?: be able to)?|learners? will|we will|to)\s+(.*)$/i.exec(t)
+  return m ? `I can ${m[1]}` : t
+}
 export function tidyLesson(d) {
   return {
     status: d?.status === 'unsuitable' ? 'unsuitable' : 'ok',
@@ -145,7 +152,7 @@ export function tidyLesson(d) {
     title: s(d?.title, 120).replace(/\.+$/, ''),
     subject: s(d?.subject, 40),
     skill: s(d?.skill, 80),
-    goal: s(d?.goal, 300),
+    goal: iCan(s(d?.goal, 300)),
     teach: list(d?.teach, 5, (p) => s(p, 1500)),
     vocab: list(d?.vocab, 10, (v) => (v?.word ? { word: s(v.word, 60), meaning: s(v.meaning, 240) } : null)),
     guided: list(d?.guided, 5, (g) => (g?.prompt ? { prompt: s(g.prompt, 500), hint: s(g.hint, 300), answer: s(g.answer, 500) } : null)),
