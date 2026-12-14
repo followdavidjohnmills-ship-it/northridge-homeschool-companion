@@ -1,0 +1,33 @@
+# Make a Lesson: the one small server piece of the Companion. It sends a lesson request to the AI
+# and counts lessons per family per month. It keeps no uploads, no lessons and nothing about a child.
+name = "nhc-lessons"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Claude model for lessons. claude-haiku-5-5 is the default (cheapest); claude-sonnet-5-5 writes
+# richer lessons at about 20 times the cost. See the hand-off notes for cost per lesson.
+MODEL = "claude-haiku-5-5"
+# Lessons each family may make per calendar month. Quick checks have their own allowance.
+MONTHLY_LIMIT = "20"
+CHECK_LIMIT = "20"
+# With a paid pass (PASS_SECRET set), the family gets this many instead.
+PASS_LIMIT = "200"
+# A ceiling for the whole service per day, and per network address per day, so a public preview
+# can never run up a large bill.
+GLOBAL_DAILY_LIMIT = "1500"
+IP_DAILY_LIMIT = "60"
+# Sites allowed to call this. Comma separated.
+ALLOWED_ORIGINS = "https://followdavidjohnmills-ship-it.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173,http://127.0.0.1:4173"
+
+# Secrets (set with `wrangler secret put NAME` or in the Cloudflare dashboard, never in this file):
+#   ANTHROPIC_API_KEY  the Claude API key that pays for lessons
+#   PASS_SECRET        optional, turns on paid pass checking later
+
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "Counter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Counter"]

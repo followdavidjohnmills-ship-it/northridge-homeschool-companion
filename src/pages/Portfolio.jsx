@@ -115,7 +115,20 @@ function Samples({ s, kid }) {
   )
 }
 
-const TABS = [['attendance', 'Attendance'], ['samples', 'Work samples'], ['books', 'Books'], ['trips', 'Field trips']]
+// Make a Lesson results: each finished lesson with its check score, and each quick check.
+function MadeLessons({ s, kid }) {
+  const results = s.results.filter((r) => r.kidId === kid.id).sort((a, b) => (a.date < b.date ? 1 : -1))
+  const checks = s.lessons.filter((l) => l.kidId === kid.id && l.check).sort((a, b) => (a.check.date < b.check.date ? 1 : -1))
+  if (!results.length && !checks.length) return <p className="empty-line">Lessons {kid.nick} finishes from Make a Lesson show up here with their check scores</p>
+  return (
+    <div>
+      {results.length > 0 && <ul className="rec-list">{results.map((r) => { const l = s.lessons.find((x) => x.id === r.lessonId); return <li key={r.id}><span><strong>{l?.lesson.title || 'Removed lesson'}</strong><span>{[fmt(r.date, { month: 'short', day: 'numeric' }), l?.lesson.subject, `check ${r.right} of ${r.total}`].filter(Boolean).join(', ')}</span></span><b className="score-chip">{r.total ? Math.round((r.right / r.total) * 100) : 0}%</b></li> })}</ul>}
+      {checks.length > 0 && (<><h3 className="sub-h">Quick checks</h3><ul className="rec-list">{checks.map((l) => <li key={l.id}><span><strong>{l.check.subject} quick check</strong><span>{[fmt(l.check.date, { month: 'short', day: 'numeric' }), `${l.check.right} of ${l.check.total} right`, `weakest: ${l.check.weakest}`].join(', ')}</span></span></li>)}</ul></>)}
+    </div>
+  )
+}
+
+const TABS = [['attendance', 'Attendance'], ['samples', 'Work samples'], ['lessons', 'Lessons'], ['books', 'Books'], ['trips', 'Field trips']]
 export default function Portfolio() {
   const s = useStore()
   const [tab, setTab] = useState('attendance')
@@ -130,6 +143,7 @@ export default function Portfolio() {
       {tab === 'attendance' && <Attendance s={s} kid={kid} />}
       {tab === 'samples' && <Samples s={s} kid={kid} />}
       {tab === 'books' && <Books s={s} kid={kid} />}
+      {tab === 'lessons' && <MadeLessons s={s} kid={kid} />}
       {tab === 'trips' && <Trips s={s} />}
     </div>
   )

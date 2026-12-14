@@ -184,7 +184,7 @@ export function SummarySheet({ s, kid, from, to, showLog = true, showSamples = t
 }
 
 // ---------- 5. Practice sheets ----------
-function PracticeHead({ title, sub, name }) {
+export function PracticeHead({ title, sub, name }) {
   return (<header className="practice-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div><div className="name-lines"><span>Name <b>{name}</b></span><span>Date <b /></span></div></header>)
 }
 function Frac({ f }) { return <span className="frac"><span>{f[0]}</span><span>{f[1]}</span></span> }

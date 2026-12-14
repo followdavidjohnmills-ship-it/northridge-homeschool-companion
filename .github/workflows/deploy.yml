@@ -20,6 +20,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Address of the Make a Lesson server. Until it is set, the preview runs Make a Lesson in
+          # sample mode. Set it under Settings, Secrets and variables, Actions, Variables: LESSON_API.
+          VITE_LESSON_API: ${{ vars.LESSON_API }}
       - name: Publish dist to gh-pages
         run: |
           cd dist

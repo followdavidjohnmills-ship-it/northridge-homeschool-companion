@@ -3,6 +3,7 @@ import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useD
 import { Avatar } from '../avatars.jsx'
 import { addDays, dow, ensureLoop, fmt, isHoliday, itemLabel, lessonTitle, today, toggleItem, update, useStore, weekStart } from '../store.js'
 import { Icon, KidTabs, Modal, toast } from '../ui.jsx'
+import { StartLesson } from './Lessons.jsx'
 
 function Chip({ item, label, kid, showKid, onOpen, overlay = false }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id, disabled: overlay })
@@ -66,6 +67,7 @@ export default function Week() {
   const [kidId, setKidId] = useState(s.kids.length === 1 ? s.kids[0].id : 'all')
   const [dragId, setDragId] = useState(null)
   const [openId, setOpenId] = useState(null)
+  const [lessonItem, setLessonItem] = useState(null)
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }), useSensor(KeyboardSensor))
   const all = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(start, i))
   const inView = (it) => (kidId === 'all' || it.kidId === kidId) && it.date >= all[0] && it.date <= all[6]
@@ -111,12 +113,14 @@ export default function Week() {
       {openItem && (() => { const l = itemLabel(s, openItem); return (
         <Modal title={`${l.subject}${l.title ? ', ' + l.title : ''}`} onClose={() => setOpenId(null)}>
           <p className="hint">Planned for {fmt(openItem.date)}</p>
-          <button className="btn primary block" onClick={() => { toggleItem(openItem.id); setOpenId(null) }}>{openItem.done ? 'Mark not done' : 'Mark done'}</button>
+          {openItem.lessonId && !openItem.done && <button className="btn primary block" onClick={() => { setLessonItem(openItem.id); setOpenId(null) }}><Icon name="play" size={18} /> Start the lesson</button>}
+          <button className={`btn ${openItem.lessonId && !openItem.done ? '' : 'primary'} block`} onClick={() => { toggleItem(openItem.id); setOpenId(null) }}>{openItem.done ? 'Mark not done' : 'Mark done'}</button>
           <span className="field-label">Move to</span>
           <div className="move-days">
             {[...days, addDays(start, 7)].filter((d) => d !== openItem.date).map((d) => <button key={d} className="btn small" onClick={() => { moveTo(openItem.id, d); setOpenId(null); toast(`Moved to ${fmt(d, { weekday: 'long', month: 'short', day: 'numeric' })}`) }}>{d === addDays(start, 7) ? 'Next Mon' : fmt(d, { weekday: 'short' })}</button>)}
           </div>
         </Modal>) })()}
+      {lessonItem && <StartLesson itemId={lessonItem} onClose={() => setLessonItem(null)} />}
     </div>
   )
 }
