@@ -3,17 +3,19 @@ import { Avatar } from '../avatars.jsx'
 import SampleModal from '../SampleModal.jsx'
 import { attKey, attendanceDays, completeLoop, fmt, isHoliday, isSchoolDay, itemLabel, itemsFor, lifeHappened, loopToday, markPresent, nextSchoolDay, overdueFor, today, toggleItem, undo, undoLoop, update, useStore } from '../store.js'
 import { Check, Icon, KidTabs, toast } from '../ui.jsx'
+import { StartLesson } from './Lessons.jsx'
 
 let rememberedKid = null
 
-function Row({ checked, onToggle, subject, title, color, tag }) {
+function Row({ checked, onToggle, subject, title, color, tag, onStart }) {
   return (
-    <li className={`task ${checked ? 'done' : ''}`}>
+    <li className={`task ${checked ? 'done' : ''} ${onStart ? 'made' : ''}`}>
       <Check checked={checked} onChange={onToggle} label={`${subject} ${title}`.trim()} />
-      <button className="task-text" onClick={onToggle} tabIndex={-1} aria-hidden="true">
+      <button className="task-text" onClick={onStart || onToggle} tabIndex={onStart ? 0 : -1} aria-hidden={onStart ? undefined : 'true'}>
         <span className="task-subject"><i style={{ background: color }} />{subject}{tag && <em>{tag}</em>}</span>
         {title && <span className="task-title">{title}</span>}
       </button>
+      {onStart && !checked && <button className="btn small start-btn" onClick={onStart}><Icon name="play" size={16} /> Start</button>}
     </li>
   )
 }
@@ -24,6 +26,7 @@ export default function Today() {
   const [kidId, setKidId] = useState(() => (s.kids.find((k) => k.id === rememberedKid) || s.kids[0])?.id)
   const [extra, setExtra] = useState(0)
   const [snap, setSnap] = useState(false)
+  const [lessonItem, setLessonItem] = useState(null)
   const kid = s.kids.find((k) => k.id === kidId) || s.kids[0]
   if (!kid) return (<div className="page"><div className="empty"><h2>Add a child to get started</h2><a className="btn primary" href="#more">Open More</a></div></div>)
   rememberedKid = kid.id
@@ -72,14 +75,14 @@ export default function Today() {
       {overdue.length > 0 && (
         <section className="block">
           <h3>Left from earlier</h3>
-          <ul className="tasks">{overdue.map((it) => { const l = itemLabel(s, it); return <Row key={it.id} checked={false} onToggle={() => toggleItem(it.id)} subject={l.subject} title={l.title} color={l.color} tag={fmt(it.date, { weekday: 'short', month: 'short', day: 'numeric' })} /> })}</ul>
+          <ul className="tasks">{overdue.map((it) => { const l = itemLabel(s, it); return <Row key={it.id} checked={false} onToggle={() => toggleItem(it.id)} onStart={it.lessonId ? () => setLessonItem(it.id) : null} subject={l.subject} title={l.title} color={l.color} tag={fmt(it.date, { weekday: 'short', month: 'short', day: 'numeric' })} /> })}</ul>
         </section>
       )}
 
       {items.length > 0 && (
         <section className="block">
           {(overdue.length > 0 || loop.upcoming.length + loop.done.length > 0) && <h3>Today</h3>}
-          <ul className="tasks">{items.map((it) => { const l = itemLabel(s, it); return <Row key={it.id} checked={it.done} onToggle={() => toggleItem(it.id)} subject={l.subject} title={l.title} color={l.color} /> })}</ul>
+          <ul className="tasks">{items.map((it) => { const l = itemLabel(s, it); return <Row key={it.id} checked={it.done} onToggle={() => toggleItem(it.id)} onStart={it.lessonId ? () => setLessonItem(it.id) : null} subject={l.subject} title={l.title} color={l.color} tag={it.lessonId ? 'Lesson' : null} /> })}</ul>
         </section>
       )}
 
@@ -108,6 +111,8 @@ export default function Today() {
       </div>
       {s.kids.length > 1 && <button className="link-btn" onClick={() => life(s.kids.map((k) => k.id))}>Life happened for everyone today</button>}
       {snap && <SampleModal kidId={kid.id} onClose={() => setSnap(false)} />}
+      {lessonItem && <StartLesson itemId={lessonItem} onClose={() => setLessonItem(null)} />}
+      <a className="make-link" href="#lessons"><Icon name="lesson" size={18} /> Make a lesson from a page, a book, a quick check or any topic</a>
     </div>
   )
 }

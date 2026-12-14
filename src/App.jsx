@@ -7,10 +7,12 @@ import Week from './pages/Week.jsx'
 import PrintStudio from './pages/PrintStudio.jsx'
 import Portfolio from './pages/Portfolio.jsx'
 import More from './pages/More.jsx'
+import Lessons from './pages/Lessons.jsx'
 
 const TABS = [
   { id: 'today', label: 'Today', icon: 'today', page: Today },
   { id: 'week', label: 'Week', icon: 'week', page: Week },
+  { id: 'lessons', label: 'Lessons', icon: 'lesson', page: Lessons },
   { id: 'print', label: 'Print', icon: 'print', page: PrintStudio },
   { id: 'portfolio', label: 'Portfolio', icon: 'folder', page: Portfolio },
   { id: 'more', label: 'More', icon: 'more', page: More },

@@ -1,5 +1,7 @@
 // All family data lives on the parent's own device (localStorage for records,
-// IndexedDB for photos). Nothing is sent to a server in v1.
+// IndexedDB for photos). The only server call is Make a Lesson, which sends a lesson request (grade,
+// subject, topic, and any page the parent chose to upload) and gets a lesson back. Lessons, results
+// and everything about the children stay here.
 import { useSyncExternalStore } from 'react'
 import { RHYTHMS, SUBJECT_COLORS } from './data.js'
 
@@ -36,6 +38,8 @@ export function blankState() {
     books: [],
     trips: [],
     samples: [],
+    lessons: [], // Make a Lesson: { id, kidId, mode, status: draft | approved, createdOn, lesson, source, cost, model, check }
+    results: [], // a child's finished made lesson: { id, lessonId, kidId, date, right, total, answers }
   }
 }
 
@@ -158,11 +162,17 @@ export function toggleItem(id) {
 export function itemsFor(s, kidId, date) {
   return s.items.filter((it) => it.kidId === kidId && it.date === date).sort((a, b) => subIndex(s, a) - subIndex(s, b))
 }
-const subIndex = (s, it) => s.subjects.findIndex((x) => x.id === it.subjectId)
+const subIndex = (s, it) => (it.lessonId ? 999 : s.subjects.findIndex((x) => x.id === it.subjectId))
 export function overdueFor(s, kidId, date) {
   return s.items.filter((it) => it.kidId === kidId && !it.done && it.date < date).sort((a, b) => (a.date < b.date ? -1 : 1))
 }
+export const MADE_COLOR = '#0f7c8c'
 export function itemLabel(s, it) {
+  if (it.lessonId) {
+    const L = s.lessons.find((x) => x.id === it.lessonId)
+    const r = s.results.find((x) => x.itemId === it.id)
+    return { subject: L?.lesson.subject || 'Lesson', title: (L?.lesson.title || 'Removed lesson') + (r ? ` (check ${r.right} of ${r.total})` : ''), color: MADE_COLOR, curriculum: 'Made in the app', lessonId: it.lessonId }
+  }
   const sub = s.subjects.find((x) => x.id === it.subjectId)
   if (!sub) return { subject: 'Removed subject', title: '', color: '#888', curriculum: '' }
   return { subject: sub.name, title: lessonTitle(sub, it.n), color: sub.color, curriculum: sub.curriculum }
@@ -175,6 +185,9 @@ export function lifeHappened(kidIds, date = today()) {
   let moved = 0
   update((s) => {
     for (const kidId of kidIds) {
+      // Made lessons are one-offs, so they just move to the next school day.
+      const made = s.items.filter((it) => it.kidId === kidId && it.lessonId && !it.done && it.date <= date)
+      if (made.length) { const target = nextSchoolDay(s, date); made.forEach((it) => { it.date = target }); moved += made.length }
       const subs = s.subjects.filter((x) => x.kidId === kidId && x.mode !== 'loop')
       for (const sub of subs) {
         const open = s.items.filter((it) => it.subjectId === sub.id && !it.done).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.n - b.n))
@@ -259,4 +272,49 @@ export function download(name, text, type = 'text/csv') {
   const url = URL.createObjectURL(new Blob([text], { type }))
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+// ---------- Make a Lesson ----------
+// A random code for this family's lesson allowance. Not tied to any person; it only lets the lesson
+// server count how many lessons this device has made this month.
+export function familyCode() {
+  if (state.family.aiCode) return state.family.aiCode
+  const bytes = crypto.getRandomValues(new Uint8Array(18))
+  const code = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  update((d) => { d.family.aiCode = code })
+  return code
+}
+export function saveDraft({ kidId, mode, lesson, source, grade = '', minutes = null, cost = null, model = '', sample = false, check = null }) {
+  const id = uid()
+  update((d) => { d.lessons.unshift({ id, kidId, mode, status: 'draft', createdOn: today(), grade, minutes, lesson, source, cost, model, sample, check }) })
+  return id
+}
+export function approveLesson(id) { update((d) => { const L = d.lessons.find((x) => x.id === id); if (L) L.status = 'approved' }) }
+export function deleteLesson(id) {
+  update((d) => {
+    d.lessons = d.lessons.filter((x) => x.id !== id)
+    d.items = d.items.filter((it) => it.lessonId !== id || it.done) // keep finished work in the record
+  }, { undoable: true })
+}
+// One tap: the lesson goes on the child's list for that day, which is also the week plan.
+export function planLesson(lessonId, kidId, date = today()) {
+  let itemId = null
+  update((d) => {
+    const have = d.items.find((it) => it.lessonId === lessonId && it.kidId === kidId && !it.done)
+    if (have) { have.date = date; itemId = have.id; return }
+    itemId = uid()
+    d.items.push({ id: itemId, kidId, lessonId, subjectId: null, n: 0, date, done: false, doneOn: null })
+  })
+  return itemId
+}
+export function finishLesson({ itemId, lessonId, kidId, right, total, answers }) {
+  update((d) => {
+    let it = d.items.find((x) => x.id === itemId)
+    if (!it) { it = { id: uid(), kidId, lessonId, subjectId: null, n: 0, date: today(), done: false, doneOn: null }; d.items.push(it) }
+    it.done = true
+    it.doneOn = today()
+    d.results = d.results.filter((r) => r.itemId !== it.id)
+    d.results.push({ id: uid(), itemId: it.id, lessonId, kidId, date: today(), right, total, answers })
+    if (d.family.autoAttend) markPresent(d, kidId, today())
+  })
 }

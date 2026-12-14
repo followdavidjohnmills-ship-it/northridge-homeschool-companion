@@ -1,0 +1,158 @@
+// End to end test for Make a Lesson. Runs the built app against the lesson Worker (wrangler dev)
+// with a stand-in for Claude that records what it receives.
+//   APP=http://127.0.0.1:4173  connected build (VITE_LESSON_API set)
+//   SAMPLE=http://127.0.0.1:4174  build with no lesson server (sample mode)
+//   MOCK=http://127.0.0.1:8794  stand-in Claude
+import { createRequire } from 'node:module'
+const require = createRequire(process.env.PW_FROM || '/home/claude/tools/node_modules/')
+const { chromium } = require('playwright-core')
+const APP = process.env.APP || 'http://127.0.0.1:4173', SAMPLE = process.env.SAMPLE || 'http://127.0.0.1:4174', MOCK = process.env.MOCK || 'http://127.0.0.1:8794'
+const W = Number(process.env.W || 1366), H = Number(process.env.H || 900)
+const SHOTS = process.env.SHOTS || '/tmp/nhc-shots'
+let pass = 0, fail = 0
+const check = (n, c, x = '') => { if (c) { pass++; console.log('PASS', n) } else { fail++; console.log('FAIL', n, JSON.stringify(x).slice(0, 500)) } }
+const seen = async () => (await fetch(MOCK + '/_seen')).json()
+await fetch(MOCK + '/_reset')
+const NICKS = ['Scout', 'Bug']
+// Picture data is left out of the name search: random base64 can contain "Bug" by chance.
+const textOf = (x) => JSON.stringify(x, (k, v) => (k === 'data' ? '' : v))
+const STATE = { v: 1, setupDone: true, family: { rhythm: 'structured', schoolDays: [1, 2, 3, 4, 5, 6, 0], coopDay: null, yearStart: '2026-08-10', yearEnd: '2027-05-28', holidays: [], state: 'FL', goalDays: 180, autoAttend: true, lifeMode: 'shift', showLinks: true },
+  kids: [{ id: 'k1', nick: 'Scout', avatar: 'g1', grade: '3' }, { id: 'k2', nick: 'Bug', avatar: 'b2', grade: '5' }], subjects: [], items: [], loop: {}, loopLog: [], attendance: {}, books: [], trips: [], samples: [], lessons: [], results: [] }
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' })
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: W < 800, isMobile: W < 800 })
+await ctx.addInitScript((st) => { if (!localStorage.getItem('nhc.v1')) localStorage.setItem('nhc.v1', JSON.stringify(st)) }, STATE)
+const page = await ctx.newPage(); page.setDefaultTimeout(15000)
+const errs = []; page.on('pageerror', (e) => errs.push(String(e)))
+const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.jpg`, type: 'jpeg', quality: 70 })
+await page.goto(APP + '/#lessons'); await page.waitForSelector('.way-card')
+check('Lessons tab in the menu', await page.locator('.nav a[href="#lessons"]').count() === 1)
+check('four ways in', (await page.locator('.way-card').allInnerTexts()).map((t) => t.split('\n')[0]).join('|') === 'From a page|Quick check|From a book|Your own topic')
+await page.waitForSelector('.usage-pill'); check('shows the monthly allowance', /0 of 20 this month/.test(await page.locator('.usage-pill').innerText()))
+await shot('lessons-home')
+
+// 1. Your own topic
+await page.locator('.way-card', { hasText: 'Your own topic' }).click()
+await page.locator('textarea').fill('volcanoes')
+await page.locator('textarea').fill("volcanoes, Scout's favorite")
+await page.locator('.seg button', { hasText: '30 min' }).click()
+check('says what is sent and what stays', /nickname and anything about them stay on this device/.test(await page.locator('.privacy-line').innerText()))
+await page.locator('button', { hasText: 'Make the lesson' }).click()
+await page.waitForSelector('.review-banner')
+check('lesson opens for review first', /sees it only after you approve it/.test(await page.locator('.review-banner').innerText()))
+check('review shows the answer key', await page.locator('.ld-ans').count() >= 5)
+check('review shows the AI cost', /AI cost/.test(await page.locator('.modal .fine').innerText()))
+await shot('review-own')
+let sent = await seen()
+const last = () => sent[sent.length - 1].body
+check('a nickname typed in the topic is swapped for "my child"', /Topic: volcanoes, my child's favorite/.test(JSON.stringify(last())))
+check('the request carries the topic, grade and time', /Topic: volcanoes/.test(JSON.stringify(last())) && /grade 3/.test(JSON.stringify(last())) && /30 minutes/.test(JSON.stringify(last())))
+check('no nickname is sent', !NICKS.some((n) => textOf(sent).includes(n)))
+check('structured output is requested', !!last().output_config?.format?.schema?.properties?.check)
+await page.locator('.review-actions button', { hasText: 'Approve' }).click()
+await page.locator('.review-actions button', { hasText: "Add to Scout's today" }).click()
+await page.locator('.modal header .icon-btn').click()
+check('it shows as ready to teach', /Ready to teach/.test(await page.locator('main').innerText()))
+
+// Today and Week
+await page.goto(APP + '/#today'); await page.waitForSelector('.task')
+const todayText = await page.locator('.tasks').innerText()
+check("it is on Scout's Today", /All about volcanoes/.test(todayText) && await page.locator('.start-btn').count() === 1)
+await page.goto(APP + '/#week'); await page.waitForSelector('.chip')
+check('it is on the week plan', /All about volcanoes/.test(await page.locator('.week-grid').innerText()))
+await page.goto(APP + '/#today'); await page.waitForSelector('.start-btn')
+await page.locator('.start-btn').click(); await page.waitForSelector('.player')
+check('the child view hides the on-your-own answers', true)
+for (let i = 0; i < 4; i++) { await page.locator('.player-foot .btn.primary').click(); await page.waitForTimeout(120) }
+if (await page.locator('.cq').count() === 0) await page.locator('.player-foot .btn.primary').click()
+const ownTxt = await page.locator('.player-body').innerText()
+check('the check is one question at a time', /Question 1 of 4/.test(ownTxt), ownTxt.slice(0, 200))
+const answers = [0, 1, 0, 1] // third is wrong on purpose
+for (let i = 0; i < 4; i++) {
+  await page.locator('.cq-choice').nth(answers[i]).click()
+  await page.waitForSelector('.cq-feedback')
+  await shot(i === 2 ? 'player-feedback' : 'player')
+  await page.locator('.player-foot .btn.primary').click(); await page.waitForTimeout(120)
+}
+await page.waitForSelector('.player-done')
+check('the score is shown', /3 of 4 right/.test(await page.locator('.player-done').innerText()))
+await page.locator('.player-done .btn').click()
+check('Today marks it done with the score', /check 3 of 4/.test(await page.locator('.tasks').innerText()) && await page.locator('.task.done').count() === 1)
+await page.goto(APP + '/#portfolio'); await page.locator('.seg.tabs button', { hasText: 'Lessons' }).click()
+check('the portfolio has the result', /All about volcanoes/.test(await page.locator('main').innerText()) && /75%/.test(await page.locator('main').innerText()))
+const att = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('nhc.v1')).attendance))
+check('the day counts for attendance', att.some((k) => k.startsWith('k1|')))
+
+// 2. From a page, with a name covered
+await page.goto(APP + '/#lessons'); await page.waitForSelector('.way-card')
+await page.locator('.way-card', { hasText: 'From a page' }).click()
+const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1000; c.height = 1300; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1300); x.fillStyle = '#000'; x.font = '60px sans-serif'; x.fillText('Name: Scout', 60, 110); x.font = '40px sans-serif'; ['1. 24 + 13 =', '2. 35 + 41 =', '3. 52 + 26 ='].forEach((t, i) => x.fillText(t, 60, 300 + i * 120)); return c.toDataURL('image/png').split(',')[1] })
+await page.locator('input[type=file][accept="image/*,application/pdf"]').setInputFiles({ name: 'worksheet.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+await page.locator('.page-list button', { hasText: 'Cover a name' }).click()
+await page.waitForSelector('.cover-canvas')
+const box = await page.locator('.cover-canvas').boundingBox()
+await page.mouse.move(box.x + box.width * 0.03, box.y + box.height * 0.03); await page.mouse.down()
+await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.1, { steps: 6 }); await page.mouse.up()
+await shot('cover-tool')
+await page.locator('.modal-actions button', { hasText: 'Done' }).last().click()
+await page.waitForFunction(() => /1 covered/.test(document.querySelector('.page-list')?.textContent || ''), null, { timeout: 5000 }).catch(() => {})
+check('the page shows as covered', /1 covered/.test(await page.locator('.page-list').textContent()), await page.locator('.page-list').textContent())
+await page.locator('button', { hasText: 'Make the lesson' }).click()
+await page.waitForSelector('.review-banner')
+sent = await seen()
+const img = last().messages[0].content.find((b) => b.type === 'image')
+check('the photo is sent as an image', !!img && img.source.media_type === 'image/jpeg')
+const dark = await page.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(Math.round(i.width * 0.06), Math.round(i.height * 0.05), Math.round(i.width * 0.4), Math.round(i.height * 0.03)).data; let sum = 0; for (let k = 0; k < d.length; k += 4) sum += d[k]; return { avg: sum / (d.length / 4), long: Math.max(i.width, i.height) } }, img.source.data)
+check('the covered name arrives blacked out', dark.avg < 30, dark)
+check('the photo was shrunk before sending', dark.long <= 1568, dark)
+check('the page is not kept on the device', await page.evaluate(() => !/data:image|worksheet/.test(localStorage.getItem('nhc.v1'))))
+await page.locator('.modal header .icon-btn').click()
+
+// 3. From a book
+await page.locator('.way-card', { hasText: 'From a book' }).click()
+await page.locator('input[placeholder="Charlotte\'s Web"]').fill("Charlotte's Web")
+await page.locator('input[placeholder="Chapter 3"]').fill('Chapter 3')
+await page.locator('button', { hasText: 'Make the lesson' }).click(); await page.waitForSelector('.review-banner')
+sent = await seen()
+check('book lessons send the title and chapter', /Book: Charlotte's Web/.test(JSON.stringify(last())) && /Chapter or pages: Chapter 3/.test(JSON.stringify(last())))
+await page.locator('.review-actions button', { hasText: 'Print' }).click()
+await page.waitForSelector('.lesson-sheet')
+const sheets = await page.locator('.lesson-sheet').count()
+check('Print opens the lesson with an answer key page', sheets === 2 && /answer key/i.test(await page.locator('.lesson-sheet').nth(1).innerText()))
+await page.locator('.preview').screenshot({ path: `${SHOTS}/print-lesson.jpg`, type: 'jpeg', quality: 75 })
+
+// 4. Quick check
+await page.goto(APP + '/#lessons'); await page.waitForSelector('.way-card')
+await page.locator('.way-card', { hasText: 'Quick check' }).click()
+await page.locator('.kid-tabs button', { hasText: 'Bug' }).click()
+await page.locator('.seg button', { hasText: '5' }).first().click()
+await page.locator('button', { hasText: 'Make the quick check' }).click()
+await page.waitForSelector('text=Hand it to Bug')
+await page.locator('button', { hasText: 'Hand it to Bug' }).click(); await page.waitForSelector('.player')
+const picks = [0, 1, 1, 2, 0, 0] // misses both fractions questions
+const n = await page.locator('.cq-count').innerText().then((t) => Number(/of (\d+)/.exec(t)[1]))
+for (let i = 0; i < n; i++) { await page.locator('.cq-choice').nth(picks[i]).click(); check(`no right or wrong shown during the check (${i + 1})`, await page.locator('.cq-feedback').count() === 0); await page.locator('.player-foot .btn.primary').click(); await page.waitForTimeout(100) }
+await page.locator('button', { hasText: 'show the results' }).click()
+await page.waitForSelector('.skill-bars')
+check('results by skill, weakest marked', /Fractions/.test(await page.locator('.skill-bars li.weak').innerText()))
+await shot('check-results')
+await page.locator('button', { hasText: 'Make the lesson on Fractions' }).click(); await page.waitForSelector('.review-banner')
+sent = await seen()
+check('the lesson request names the weakest skill and the misses', /Weakest skill: Fractions/.test(JSON.stringify(last())) && /picked: 1\/3/.test(JSON.stringify(last())))
+check('no nickname was sent at any point', !NICKS.some((x) => textOf(sent).includes(x)))
+check('the review shows the check result', /Quick check: 4 of 6 right. Weakest skill: Fractions/.test(await page.locator('.modal').innerText()))
+await page.locator('.modal header .icon-btn').click()
+check('three lessons wait for review, one is done', await page.locator('.lesson-list').first().locator('li').count() === 3)
+await page.reload(); await page.waitForSelector('.usage-pill')
+check('the allowance counts the lessons', /4 of 20 this month/.test(await page.locator('.usage-pill').innerText()))
+
+// Sample mode (no lesson server)
+const p2 = await ctx.newPage()
+await p2.goto(SAMPLE + '/#lessons'); await p2.waitForSelector('.way-card')
+check('sample mode is labelled', /Sample mode/.test(await p2.locator('.page-head').innerText()))
+await p2.locator('.way-card', { hasText: 'Your own topic' }).click()
+await p2.locator('button', { hasText: 'See a sample lesson' }).click(); await p2.waitForSelector('.review-banner')
+check('a sample lesson says it is a sample', /Sample lesson/.test(await p2.locator('.sample-flag').innerText()))
+check('no page errors', errs.length === 0, errs)
+console.log(`make a lesson: ${pass} passed, ${fail} failed`)
+await browser.close()

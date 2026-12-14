@@ -3,3 +3,7 @@ dist
 .DS_Store
 shots
 public/ocr
+.dev.vars
+worker/.dev.vars
+.wrangler
+worker/.wrangler
