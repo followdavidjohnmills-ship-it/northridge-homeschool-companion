@@ -4,7 +4,7 @@ import http from 'node:http'
 const seen = []
 const lesson = (topic) => ({
   status: 'ok', parentMessage: 'Built from the topic you typed.', title: `All about ${topic}`, subject: 'Science', skill: 'How volcanoes erupt',
-  goal: 'You will explain how magma, pressure and vents make a volcano erupt.',
+  goal: 'You will explain how magma, pressure and vents make a volcano erupt.',  // left as "You will" on purpose: the server turns it into an I can statement
   teach: ['Deep under the ground it is hot enough to melt rock. Melted rock underground is called magma.', 'Magma is lighter than the rock around it, so it rises. Gas trapped in the magma builds pressure, like a shaken soda bottle.', 'When the pressure is strong enough, magma pushes out through an opening called a vent. Once it is outside we call it lava.'],
   vocab: [{ word: 'magma', meaning: 'Melted rock under the ground' }, { word: 'lava', meaning: 'Melted rock that has come out of a volcano' }, { word: 'vent', meaning: 'The opening where lava and gas come out' }],
   guided: [{ prompt: 'What do we call melted rock that is still underground?', hint: 'It starts with m', answer: 'Magma' }, { prompt: 'Why does magma rise?', hint: 'Think about what floats', answer: 'It is lighter than the solid rock around it' }],

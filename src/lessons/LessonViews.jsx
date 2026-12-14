@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Avatar } from '../avatars.jsx'
-import { finishLesson, useStore } from '../store.js'
+import { FEELINGS, finishLesson, rateLesson, useStore } from '../store.js'
 import { Icon } from '../ui.jsx'
 
 const L = 'ABCD'
+// Goals are "I can" statements. Lessons made before Dec 14 said "You will", so those read the same way.
+export const iCan = (g) => { const t = String(g || '').trim().replace(/\.+$/, ''); if (/^i can\b/i.test(t)) return t.replace(/^i can/i, 'I can'); const m = /^(?:you will(?: be able to)?|students? will(?: be able to)?|we will)\s+(.*)$/i.exec(t); return m ? `I can ${m[1]}` : t }
 
 // The whole lesson as the parent sees it, answers included.
 export function LessonDoc({ lesson, showKey = true }) {
   const x = lesson
   return (
     <div className="lesson-doc">
-      <p className="ld-goal"><b>Goal</b> {x.goal}</p>
+      <p className="ld-goal"><b>Goal</b> {iCan(x.goal)}</p>
       <section><h3>Teach</h3>{x.teach.map((p, i) => <p key={i}>{p}</p>)}</section>
       {x.vocab.length > 0 && <section><h3>Words to know</h3><dl className="ld-vocab">{x.vocab.map((v, i) => <div key={i}><dt>{v.word}</dt><dd>{v.meaning}</dd></div>)}</dl></section>}
       <section><h3>Guided practice</h3><ol>{x.guided.map((g, i) => <li key={i}>{g.prompt}{g.hint && <span className="ld-hint">Hint: {g.hint}</span>}{showKey && <span className="ld-ans">Answer: {g.answer}</span>}</li>)}</ol></section>
@@ -32,10 +34,13 @@ export function LessonPlayer({ rec, kid, itemId, onClose }) {
   const [picks, setPicks] = useState([])
   const [q, setQ] = useState(0)
   const [done, setDone] = useState(false)
+  const [doneItem, setDoneItem] = useState(null)
+  const [feel, setFeel] = useState(null)
   const at = steps[step]
   const right = picks.filter((p, i) => p === x.check[i]?.answer).length
   useEffect(() => { document.body.classList.add('no-scroll'); return () => document.body.classList.remove('no-scroll') }, [])
-  function finish() { finishLesson({ itemId, lessonId: rec.id, kidId: kid.id, right, total: x.check.length, answers: picks }); setDone(true) }
+  function finish() { setDoneItem(finishLesson({ itemId, lessonId: rec.id, kidId: kid.id, right, total: x.check.length, answers: picks })); setDone(true) }
+  const rate = (f) => { setFeel(f); rateLesson(doneItem, f) }
   const title = { learn: 'Learn', together: 'Try it together', own: 'Your turn', more: x.activity?.title ? 'Activity' : 'Talk about it', check: 'Check' }
   return (
     <div className="player" role="dialog" aria-modal="true" aria-label={x.title}>
@@ -52,10 +57,15 @@ export function LessonPlayer({ rec, kid, itemId, onClose }) {
             <h3>Lesson done</h3>
             <p className="big-score">{right} of {x.check.length} right on the check</p>
             <p>{right === x.check.length ? 'Every one right. Great work' : right >= x.check.length / 2 ? 'Nice work. Look over the ones you missed with your grown-up' : 'Good effort. Go over it again with your grown-up'}</p>
-            <button className="btn primary" onClick={onClose}>Finish</button>
+            <div className="feel">
+              <p className="feel-goal">{iCan(x.goal)}</p>
+              <p className="feel-q">How do you feel about it?</p>
+              <div className="feel-btns" role="radiogroup" aria-label="How do you feel about it">{Object.entries(FEELINGS).map(([k, label]) => <button key={k} role="radio" aria-checked={feel === k} className={`feel-btn ${k} ${feel === k ? 'on' : ''}`} onClick={() => rate(k)}><i aria-hidden="true" />{label}</button>)}</div>
+            </div>
+            <button className="btn primary" disabled={!feel} onClick={onClose}>Finish</button>
           </div>
         ) : at === 'learn' ? (
-          <div><p className="ld-goal"><b>Goal</b> {x.goal}</p>{x.teach.map((p, i) => <p key={i} className="player-p">{p}</p>)}
+          <div><p className="ld-goal"><b>Goal</b> {iCan(x.goal)}</p>{x.teach.map((p, i) => <p key={i} className="player-p">{p}</p>)}
             {x.vocab.length > 0 && <dl className="ld-vocab">{x.vocab.map((v, i) => <div key={i}><dt>{v.word}</dt><dd>{v.meaning}</dd></div>)}</dl>}</div>
         ) : at === 'together' ? (
           <ol className="player-list">{x.guided.map((g, i) => (

@@ -7,7 +7,7 @@ export const SAMPLE_LESSON = {
   title: 'How a Volcano Erupts',
   subject: 'Science',
   skill: 'Explaining how volcanoes erupt',
-  goal: 'You will explain how magma, gas pressure and a vent work together to make a volcano erupt.',
+  goal: 'I can explain how magma, gas pressure and a vent work together to make a volcano erupt',
   teach: [
     'Deep inside the Earth it is so hot that some rock melts. Melted rock that is still underground is called magma.',
     'Magma is lighter than the solid rock around it, so it slowly rises, a little like a bubble rising in honey. Magma also holds gas. As it rises, the gas pushes harder and harder, the way gas pushes on the cap of a shaken bottle of soda.',
@@ -67,7 +67,7 @@ export const SAMPLE_CHECK_LESSON = {
   title: 'Halves and Fourths',
   subject: 'Math',
   skill: 'Fractions',
-  goal: 'You will show halves and fourths and tell which fraction is bigger.',
+  goal: 'I can show halves and fourths and tell which fraction is bigger',
   teach: [
     'A fraction is a part of a whole that has been cut into equal pieces. The bottom number tells how many equal pieces the whole has. The top number tells how many pieces we are talking about.',
     'Cut a sandwich into 2 equal pieces and each piece is one half, written 1/2. Cut the same sandwich into 4 equal pieces and each piece is one fourth, written 1/4.',

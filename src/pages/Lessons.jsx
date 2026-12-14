@@ -5,7 +5,7 @@ import { LessonError, connected, getUsage, imageToSend, makeCheck, makeLesson, p
 import CoverTool from '../lessons/CoverTool.jsx'
 import { CheckRunner, LessonDoc, LessonPlayer, scoreCheck } from '../lessons/LessonViews.jsx'
 import { SAMPLE_CHECK, SAMPLE_CHECK_LESSON, SAMPLE_LESSON } from '../lessons/sample.js'
-import { approveLesson, deleteLesson, fmt, planLesson, saveDraft, today, undo, useStore } from '../store.js'
+import { FEELINGS, approveLesson, deleteLesson, fmt, planLesson, saveDraft, today, undo, useStore } from '../store.js'
 import { Field, Icon, KidTabs, Modal, toast } from '../ui.jsx'
 import { printLesson } from './PrintStudio.jsx'
 
@@ -250,7 +250,7 @@ export default function Lessons() {
 
       {drafts.length > 0 && <section className="block"><h2>Waiting for your review</h2><ul className="lesson-list">{drafts.map((x) => <li key={x.id}><button onClick={() => setReview(x.id)}><Avatar id={kidOf(x.kidId)?.avatar} size={30} /><span><strong>{x.lesson.title}</strong><span>{[x.lesson.subject, x.source?.label, x.sample ? 'Sample' : ''].filter(Boolean).join(' · ')}</span></span><em className="tag-review">Review</em></button></li>)}</ul></section>}
       {ready.length > 0 && <section className="block"><h2>Ready to teach</h2><ul className="lesson-list">{ready.map((x) => { const plan = s.items.filter((it) => it.lessonId === x.id && !it.done); return <li key={x.id}><button onClick={() => setReview(x.id)}><Avatar id={kidOf(x.kidId)?.avatar} size={30} /><span><strong>{x.lesson.title}</strong><span>{[x.lesson.subject, plan.length ? `on the list ${fmt(plan[0].date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'not on a day yet'].join(' · ')}</span></span></button>{!plan.length && <button className="btn small" onClick={() => { planLesson(x.id, x.kidId, today()); toast(`On ${kidOf(x.kidId)?.nick}'s list for today`) }}>Add to today</button>}</li> })}</ul></section>}
-      {done.length > 0 && <section className="block"><h2>Done</h2><ul className="lesson-list">{done.slice(0, 12).map((r) => { const x = s.lessons.find((l) => l.id === r.lessonId); return <li key={r.id}><button onClick={() => x && setReview(x.id)}><Avatar id={kidOf(r.kidId)?.avatar} size={30} /><span><strong>{x?.lesson.title || 'Removed lesson'}</strong><span>{fmt(r.date, { month: 'short', day: 'numeric' })} · check {r.right} of {r.total}</span></span></button></li> })}</ul></section>}
+      {done.length > 0 && <section className="block"><h2>Done</h2><ul className="lesson-list">{done.slice(0, 12).map((r) => { const x = s.lessons.find((l) => l.id === r.lessonId); return <li key={r.id}><button onClick={() => x && setReview(x.id)}><Avatar id={kidOf(r.kidId)?.avatar} size={30} /><span><strong>{x?.lesson.title || 'Removed lesson'}</strong><span>{fmt(r.date, { month: 'short', day: 'numeric' })} · check {r.right} of {r.total}{r.feel ? ` · ${FEELINGS[r.feel]}` : ''}</span></span></button></li> })}</ul></section>}
       {!drafts.length && !ready.length && !done.length && <p className="empty-line">Lessons you make show up here. Each one has a goal, a short teach section, practice, a check and an answer key, and prints cleanly</p>}
 
       {way && <MakeForm way={way} onClose={() => setWay(null)} onMade={(id) => { setWay(null); setReview(id); refresh() }} />}

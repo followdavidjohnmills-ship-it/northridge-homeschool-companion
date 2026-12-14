@@ -1,5 +1,6 @@
 import { gradeLabel } from '../data.js'
 import { PracticeHead } from './Sheets.jsx'
+import { iCan } from '../lessons/LessonViews.jsx'
 
 // A made lesson on paper: black line work on white, US Letter, then a separate answer key page for
 // the parent. Long lessons flow onto a second page.
@@ -25,7 +26,7 @@ export function LessonSheet({ rec, name = '', grade, answerKey = true }) {
     <>
       <article className="sheet practice lesson-sheet">
         <PracticeHead title={x.title} sub={sub} name={name} />
-        <p className="ls-goal"><b>Goal</b> {x.goal}</p>
+        <p className="ls-goal"><b>Goal</b> {iCan(x.goal)}</p>
         <H icon="learn">Learn</H>
         {x.teach.map((p, i) => <p key={i} className="ls-p">{p}</p>)}
         {x.vocab.length > 0 && (<><H icon="words">Words to know</H><table className="ls-vocab"><tbody>{x.vocab.map((v, i) => <tr key={i}><th>{v.word}</th><td>{v.meaning}</td></tr>)}</tbody></table></>)}
@@ -38,6 +39,7 @@ export function LessonSheet({ rec, name = '', grade, answerKey = true }) {
         <H icon="check">Check</H>
         <ol className="ls-check">{x.check.map((q, i) => <li key={i}><span>{q.question}</span><ul>{q.choices.map((c, j) => <li key={j}><i className="bubble">{LETTERS[j]}</i>{c}</li>)}</ul></li>)}</ol>
         <div className="score-line"><span>Check score <b /> out of {x.check.length}</span></div>
+        <div className="ls-feel"><p><b>{iCan(x.goal)}</b></p><p>Color one:</p><div>{['I can do it', 'Almost', 'Not yet'].map((t) => <span key={t}><i />{t}</span>)}</div></div>
         <footer className="sheet-foot">Northridge Homeschool Companion</footer>
       </article>
       {answerKey && (
