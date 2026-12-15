@@ -521,3 +521,19 @@ body.no-scroll { overflow: hidden; }
   .blk-title { font-size: .74rem; }
   .blk .check { top: .35rem; right: .3rem; }
 }
+
+/* ---------- Northridge suggestions ---------- */
+.nr-ad { display: flex; align-items: center; gap: .8rem; margin-top: 1.2rem; padding: .8rem .6rem .8rem .9rem; border: 1px solid var(--line); border-left: 4px solid var(--ad); border-radius: 14px; background: #fff; }
+.nr-ad-icon { width: 40px; height: 40px; flex: none; padding: 8px; border-radius: 11px; background: color-mix(in srgb, var(--ad) 12%, #fff); fill: none; stroke: var(--ad); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nr-ad-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
+.nr-ad-text small { font-size: .72rem; font-weight: 600; color: #8a92a2; }
+.nr-ad-text strong { font-size: .95rem; line-height: 1.25; }
+.nr-ad-text span { font-size: .85rem; color: var(--ink-2); line-height: 1.35; }
+.nr-ad-go { flex: none; background: var(--ad); border-color: var(--ad); color: #fff; }
+.nr-ad-go:hover { border-color: var(--ad); filter: brightness(.92); }
+.nr-ad-x { width: 32px; height: 32px; align-self: flex-start; color: #9aa1af; }
+@media (max-width: 560px) {
+  .nr-ad { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; row-gap: .6rem; position: relative; padding-right: 2.4rem; }
+  .nr-ad-go { grid-column: 2; justify-self: start; }
+  .nr-ad-x { position: absolute; top: .35rem; right: .3rem; }
+}

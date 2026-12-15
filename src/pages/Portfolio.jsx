@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import SampleModal from '../SampleModal.jsx'
+import { NorthridgeAd } from '../ads.jsx'
 import { deletePhoto, photoURL } from '../photos.js'
 import { FEELINGS, attKey, attendanceDays, attendanceHours, fmt, isHoliday, markPresent, today, uid, undo, update, useStore, ymd } from '../store.js'
 import { Field, Icon, KidTabs, Modal, toast } from '../ui.jsx'
@@ -145,6 +146,7 @@ export default function Portfolio() {
       {tab === 'books' && <Books s={s} kid={kid} />}
       {tab === 'lessons' && <MadeLessons s={s} kid={kid} />}
       {tab === 'trips' && <Trips s={s} />}
+      {tab === 'attendance' && <NorthridgeAd s={s} kind="testing" spot="portfolio" />}
     </div>
   )
 }

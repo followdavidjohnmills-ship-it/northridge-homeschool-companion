@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Avatar } from '../avatars.jsx'
 import SampleModal from '../SampleModal.jsx'
+import { NorthridgeAd } from '../ads.jsx'
 import { DAY_NAMES, DAY_START, GAP_MIN, addDays, attKey, attendanceDays, clock, completeLoop, dayPlan, fmt, isHoliday, isSchoolDay, itemLabel, lifeHappened, markPresent, nextSchoolDay, overdueFor, setLessonTime, toHHMM, toMin, today, toggleItem, undo, undoLoop, update, useStore, weekStart } from '../store.js'
 import { Check, Field, Icon, Modal, toast } from '../ui.jsx'
 import { StartLesson } from './Lessons.jsx'
@@ -231,6 +232,7 @@ export default function Today() {
         {hasLoop && <button className="btn" onClick={() => pick('loop', doLoop)}><Icon name="loop" size={20} /> Another loop subject</button>}
         <a className="btn" href="#lessons"><Icon name="lesson" size={20} /> Make a lesson</a>
       </div>
+      <NorthridgeAd s={s} kind={Number(date.slice(8)) % 2 ? 'paige' : 'testing'} spot="today" />
 
       {opened && <LessonSheet key={opened.key} e={opened} kid={s.kids.find((k) => k.id === open.kidId)} date={date} onClose={() => setOpen(null)} onCheck={() => check(open.kidId, opened)} onStart={() => setLessonItem(opened.itemId)} />}
       {who && <WhoSheet kind={who} kids={s.kids} onClose={() => setWho(null)} onPick={who === 'life' ? doLife : doLoop} />}
