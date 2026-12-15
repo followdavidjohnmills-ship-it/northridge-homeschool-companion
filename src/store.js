@@ -323,3 +323,54 @@ export function finishLesson({ itemId, lessonId, kidId, right, total, answers })
   })
   return itemId
 }
+
+// ---------- day schedule (Today) ----------
+// Each lesson gets a start time and a length. Lessons fall in order from the time the school day
+// starts, with a short gap between. A parent can pin a time for one day or for every day.
+export const DAY_START = '08:30'
+export const GAP_MIN = 10
+export const DEFAULT_MIN = 30
+export const toMin = (t) => { const [h, m] = String(t || DAY_START).split(':').map(Number); return (h || 0) * 60 + (m || 0) }
+export const toHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+export const clock = (m, ampm = false) => { const h = Math.floor(m / 60); const t = `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')}`; return ampm ? `${t} ${h < 12 ? 'am' : 'pm'}` : t }
+
+export function dayPlan(s, kidId, date, extra = 0) {
+  const isToday = date === today()
+  const subOf = (id) => s.subjects.find((x) => x.id === id)
+  const lp = isToday ? loopToday(s, kidId, date, extra) : { done: [], upcoming: [] }
+  const upcoming = isSchoolDay(s, date) ? lp.upcoming : lp.upcoming.slice(0, extra)
+  const raw = [
+    ...itemsFor(s, kidId, date).map((it) => {
+      const l = itemLabel(s, it); const sub = subOf(it.subjectId); const L = it.lessonId && s.lessons.find((x) => x.id === it.lessonId)
+      return { key: it.id, kind: 'item', itemId: it.id, subjectId: it.subjectId || null, subject: l.subject, title: l.title, color: l.color, done: !!it.done, lessonId: it.lessonId || null, pin: it.time || sub?.time || null, mins: it.mins || sub?.minutes || L?.minutes || DEFAULT_MIN }
+    }),
+    ...lp.done.map((l) => { const sub = subOf(l.subjectId); return { key: l.id, kind: 'loopdone', logId: l.id, subjectId: l.subjectId, subject: l.name, title: l.title, color: sub?.color || '#888', done: true, loop: true, pin: sub?.time || null, mins: sub?.minutes || DEFAULT_MIN } }),
+    ...upcoming.map((l, i) => { const sub = subOf(l.subjectId); return { key: l.key, kind: 'loop', subjectId: l.subjectId, subject: l.name, title: l.title, color: l.color, done: false, loop: true, next: i === 0, pin: sub?.time || null, mins: sub?.minutes || DEFAULT_MIN } }),
+  ]
+  const gap = s.family.gapMin ?? GAP_MIN
+  const busy = []
+  raw.filter((e) => e.pin).forEach((e) => { e.start = toMin(e.pin); busy.push([e.start, e.start + e.mins]) })
+  let cur = toMin(s.family.dayStart)
+  raw.filter((e) => !e.pin).forEach((e) => {
+    for (let moved = true, n = 0; moved && n < 50; n++) { moved = false; for (const [a, b] of busy) if (cur < b && cur + e.mins > a) { cur = b + gap; moved = true } }
+    e.start = cur; busy.push([cur, cur + e.mins]); cur += e.mins + gap
+  })
+  return raw.sort((a, b) => a.start - b.start)
+}
+
+// Pin a lesson's time. everyDay sets the subject's own time and length, so every day follows it.
+// An empty time puts it back in order.
+export function setLessonTime({ itemId, subjectId, time, mins, everyDay }) {
+  update((s) => {
+    const it = itemId && s.items.find((x) => x.id === itemId)
+    const sub = subjectId && s.subjects.find((x) => x.id === subjectId)
+    if (everyDay && sub) {
+      sub.time = time || null; sub.minutes = mins || null
+      if (it) { delete it.time; delete it.mins }
+    } else if (it) {
+      it.time = time || null; it.mins = mins || null
+    } else if (sub) {
+      sub.time = time || null; sub.minutes = mins || null
+    }
+  })
+}

@@ -103,6 +103,10 @@ export default function More() {
         <span className="field-label">School days</span>
         <DayPicker value={s.family.schoolDays} onChange={(days) => days.length && update((d) => { d.family.schoolDays = days; d.subjects.forEach((sub) => { const keep = sub.days.filter((x) => days.includes(x)); sub.days = keep.length ? keep : days.slice(0, 1) }); rebuildAll(d, today()) })} />
         <Field label="Family rhythm"><select value={s.family.rhythm} onChange={(e) => fam({ rhythm: e.target.value })}>{RHYTHMS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+        <div className="row">
+          <Field label="School starts at" hint="Today lays lessons out from this time"><input type="time" step="300" value={s.family.dayStart || '08:30'} onChange={(e) => e.target.value && fam({ dayStart: e.target.value })} /></Field>
+          <Field label="Break between lessons"><select value={s.family.gapMin ?? 10} onChange={(e) => fam({ gapMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} minutes` : 'No break'}</option>)}</select></Field>
+        </div>
         <span className="field-label">Holidays and breaks</span>
         {s.family.holidays.length > 0 && <ul className="rec-list">{s.family.holidays.map((h) => <li key={h.id}><span><strong>{h.label || 'Day off'}</strong><span>{fmt(h.start, { month: 'short', day: 'numeric' })}{h.end && h.end !== h.start ? ` to ${fmt(h.end, { month: 'short', day: 'numeric' })}` : ''}</span></span><button className="icon-btn" aria-label="Remove holiday" onClick={() => update((d) => { d.family.holidays = d.family.holidays.filter((x) => x.id !== h.id); rebuildAll(d, today()) })}><Icon name="trash" size={18} /></button></li>)}</ul>}
         <div className="row holiday-add">
