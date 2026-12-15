@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { NorthridgeAd } from '../ads.jsx'
 import { Avatar } from '../avatars.jsx'
 import { GRADES, SUBJECT_IDEAS, gradeLabel } from '../data.js'
 import { LessonError, connected, getUsage, imageToSend, makeCheck, makeLesson, pdfToSend } from '../lessons/api.js'
@@ -253,6 +254,7 @@ export default function Lessons() {
       {done.length > 0 && <section className="block"><h2>Done</h2><ul className="lesson-list">{done.slice(0, 12).map((r) => { const x = s.lessons.find((l) => l.id === r.lessonId); return <li key={r.id}><button onClick={() => x && setReview(x.id)}><Avatar id={kidOf(r.kidId)?.avatar} size={30} /><span><strong>{x?.lesson.title || 'Removed lesson'}</strong><span>{fmt(r.date, { month: 'short', day: 'numeric' })} · check {r.right} of {r.total}{r.feel ? ` · ${FEELINGS[r.feel]}` : ''}</span></span></button></li> })}</ul></section>}
       {!drafts.length && !ready.length && !done.length && <p className="empty-line">Lessons you make show up here. Each one has a goal, a short teach section, practice, a check and an answer key, and prints cleanly</p>}
 
+      <NorthridgeAd s={s} kind="paige" spot="make-a-lesson" />
       {way && <MakeForm way={way} onClose={() => setWay(null)} onMade={(id) => { setWay(null); setReview(id); refresh() }} />}
       {review && <ReviewModal id={review} onClose={() => setReview(null)} onStart={(id, kidId) => { setReview(null); setPlaying({ id, kidId, itemId: planLesson(id, kidId, today()) }) }} />}
       {playRec && playKid && <LessonPlayer rec={playRec} kid={playKid} itemId={playing.itemId} onClose={() => setPlaying(null)} />}

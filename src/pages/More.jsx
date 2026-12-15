@@ -151,7 +151,7 @@ export default function More() {
 
       {NORTHRIDGE_LINKS.length > 0 && (
         <section className="card quiet">
-          <label className="switch-row"><input type="checkbox" checked={s.family.showLinks} onChange={(e) => fam({ showLinks: e.target.checked })} /> Show Northridge links</label>
+          <label className="switch-row"><input type="checkbox" checked={s.family.showLinks} onChange={(e) => fam({ showLinks: e.target.checked })} /> Show Northridge links and suggestions</label>
           {s.family.showLinks && <ul className="links">{NORTHRIDGE_LINKS.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></li>)}</ul>}
         </section>
       )}
