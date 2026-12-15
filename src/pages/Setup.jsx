@@ -78,8 +78,9 @@ export default function Setup() {
 
   return (
     <div className="setup">
-      <header className="marble">
-        <div className="label-plate">
+      <header className="setup-head">
+        <img src="./icon.svg" alt="" width="64" height="64" />
+        <div>
           <p className="plate-kicker">Northridge</p>
           <h1>Homeschool Companion</h1>
           <p>Works with any curriculum and any style of homeschool</p>
