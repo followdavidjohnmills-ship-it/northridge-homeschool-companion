@@ -1,118 +1,242 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Avatar } from '../avatars.jsx'
 import SampleModal from '../SampleModal.jsx'
-import { attKey, attendanceDays, completeLoop, fmt, isHoliday, isSchoolDay, itemLabel, itemsFor, lifeHappened, loopToday, markPresent, nextSchoolDay, overdueFor, today, toggleItem, undo, undoLoop, update, useStore } from '../store.js'
-import { Check, Icon, KidTabs, toast } from '../ui.jsx'
+import { DAY_NAMES, DAY_START, GAP_MIN, addDays, attKey, attendanceDays, clock, completeLoop, dayPlan, fmt, isHoliday, isSchoolDay, itemLabel, lifeHappened, markPresent, nextSchoolDay, overdueFor, setLessonTime, toHHMM, toMin, today, toggleItem, undo, undoLoop, update, useStore, weekStart } from '../store.js'
+import { Check, Field, Icon, Modal, toast } from '../ui.jsx'
 import { StartLesson } from './Lessons.jsx'
 
-let rememberedKid = null
+// Today as a day schedule: every child side by side by time of day, like a calendar, with a red
+// line for now. Tap a lesson to change its time; tap the circle to check it off.
+const HOUR = 120 // pixels for one hour
+const LENGTHS = [15, 20, 30, 45, 60, 90, 120]
+const lengthLabel = (m) => (m < 60 ? `${m} minutes` : m === 60 ? '1 hour' : `${m / 60} hours`)
 
-function Row({ checked, onToggle, subject, title, color, tag, onStart }) {
+function useNow() {
+  const get = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
+  const [now, setNow] = useState(get)
+  useEffect(() => { const t = setInterval(() => setNow(get()), 30000); return () => clearInterval(t) }, [])
+  return now
+}
+
+function Block({ e, top, height, onOpen, onCheck, onStart }) {
+  const short = height < 58
   return (
-    <li className={`task ${checked ? 'done' : ''} ${onStart ? 'made' : ''}`}>
-      <Check checked={checked} onChange={onToggle} label={`${subject} ${title}`.trim()} />
-      <button className="task-text" onClick={onStart || onToggle} tabIndex={onStart ? 0 : -1} aria-hidden={onStart ? undefined : 'true'}>
-        <span className="task-subject"><i style={{ background: color }} />{subject}{tag && <em>{tag}</em>}</span>
-        {title && <span className="task-title">{title}</span>}
-      </button>
-      {onStart && !checked && <button className="btn small start-btn" onClick={onStart}><Icon name="play" size={16} /> Start</button>}
-    </li>
+    <div className={`blk task ${e.done ? 'done' : ''} ${short ? 'short' : ''} ${e.lessonId && !e.done ? 'made' : ''}`} style={{ top, height, '--c': e.color }} data-time={`${clock(e.start)} to ${clock(e.start + e.mins)}`}>
+      <button className="blk-open" onClick={onOpen} aria-label={`${e.subject}${e.title ? `, ${e.title}` : ''}, ${clock(e.start, true)} to ${clock(e.start + e.mins, true)}. Open to change the time`} />
+      <div className="blk-text" aria-hidden="true">
+        <b>{e.subject}</b>
+        {e.title && <span className="blk-title">{e.title}</span>}
+        {!short && <span className="blk-time">{clock(e.start)} to {clock(e.start + e.mins)}</span>}
+      </div>
+      <Check checked={e.done} onChange={onCheck} label={`${e.subject} ${e.title || ''}`.trim()} />
+      {e.lessonId && !e.done && <button className="start-btn" onClick={onStart}><Icon name="play" size={13} /> Start</button>}
+    </div>
+  )
+}
+
+function LessonSheet({ e, kid, date, onClose, onCheck, onStart }) {
+  const [time, setTime] = useState(toHHMM(e.start))
+  const [mins, setMins] = useState(e.mins)
+  const subjectOnly = e.loop && !e.itemId
+  const [every, setEvery] = useState(subjectOnly)
+  const daily = every || subjectOnly
+  function save() {
+    setLessonTime({ itemId: e.itemId, subjectId: e.subjectId, time, mins: Number(mins), everyDay: daily })
+    toast(daily ? `${e.subject} is at ${clock(toMin(time), true)} every day` : `${e.subject} moved to ${clock(toMin(time), true)}`)
+    onClose()
+  }
+  function inOrder() {
+    setLessonTime({ itemId: e.itemId, subjectId: e.subjectId, time: null, mins: Number(mins), everyDay: daily })
+    toast(`${e.subject} is back in order`)
+    onClose()
+  }
+  return (
+    <Modal title={e.subject} onClose={onClose}>
+      <p className="sheet-sub">{kid.nick}, {fmt(date, { weekday: 'long', month: 'long', day: 'numeric' })}{e.title ? `. ${e.title}` : ''}</p>
+      <div className="sheet-acts">
+        {e.lessonId && !e.done && <button className="btn primary" onClick={() => { onClose(); onStart() }}><Icon name="play" size={18} /> Start lesson</button>}
+        <button className="btn" onClick={() => { onCheck(); onClose() }} disabled={e.loop && !e.done && !e.next}>{e.done ? 'Mark not done' : 'Mark done'}</button>
+      </div>
+      {e.loop && !e.done && !e.next && <p className="hint">Loop subjects go in order. Finish the one before it first</p>}
+      <div className="row">
+        <Field label="Starts at"><input type="time" value={time} step="300" onChange={(ev) => ev.target.value && setTime(ev.target.value)} /></Field>
+        <Field label="How long"><select value={mins} onChange={(ev) => setMins(Number(ev.target.value))}>{[...new Set([...LENGTHS, e.mins])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{lengthLabel(m)}</option>)}</select></Field>
+      </div>
+      {e.subjectId && !subjectOnly && <label className="switch-row"><input type="checkbox" checked={every} onChange={(ev) => setEvery(ev.target.checked)} /> Same time every day for {e.subject}</label>}
+      {subjectOnly && <p className="hint">Loop subjects keep one time for every day they come up</p>}
+      <div className="sheet-acts">
+        <button className="btn primary" onClick={save}>Save time</button>
+        {e.pin && <button className="btn ghost" onClick={inOrder}>Put it back in order</button>}
+      </div>
+    </Modal>
+  )
+}
+
+function StartSheet({ s, onClose }) {
+  const [time, setTime] = useState(toHHMM(toMin(s.family.dayStart || DAY_START)))
+  const [gap, setGap] = useState(s.family.gapMin ?? GAP_MIN)
+  return (
+    <Modal title="School day" onClose={onClose}>
+      <p className="sheet-sub">Lessons fall in order from this time. A lesson you set a time for stays put</p>
+      <div className="row">
+        <Field label="School starts at"><input type="time" value={time} step="300" onChange={(e) => e.target.value && setTime(e.target.value)} /></Field>
+        <Field label="Break between lessons"><select value={gap} onChange={(e) => setGap(Number(e.target.value))}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} minutes` : 'No break'}</option>)}</select></Field>
+      </div>
+      <div className="sheet-acts"><button className="btn primary" onClick={() => { update((d) => { d.family.dayStart = time; d.family.gapMin = gap }); toast(`School starts at ${clock(toMin(time), true)}`); onClose() }}>Save</button></div>
+    </Modal>
+  )
+}
+
+function WhoSheet({ kind, kids, onPick, onClose }) {
+  const title = { life: 'Life happened', loop: 'Another loop subject' }[kind]
+  const sub = { life: 'Unfinished lessons slide forward to the next school day. Who is this for?', loop: 'Who is doing another one?' }[kind]
+  return (
+    <Modal title={title} onClose={onClose}>
+      <p className="sheet-sub">{sub}</p>
+      <div className="who-list">
+        {kids.map((k) => <button key={k.id} className="btn" onClick={() => onPick([k.id])}><Avatar id={k.avatar} size={30} /> {k.nick}</button>)}
+        {kind === 'life' && kids.length > 1 && <button className="btn" onClick={() => onPick(kids.map((k) => k.id))}><Icon name="users" size={20} /> Everyone</button>}
+      </div>
+    </Modal>
   )
 }
 
 export default function Today() {
   const s = useStore()
-  const date = today()
-  const [kidId, setKidId] = useState(() => (s.kids.find((k) => k.id === rememberedKid) || s.kids[0])?.id)
-  const [extra, setExtra] = useState(0)
-  const [snap, setSnap] = useState(false)
+  const now = useNow()
+  const [date, setDate] = useState(today())
+  const [extra, setExtra] = useState({})
+  const [open, setOpen] = useState(null) // { key, kidId }
+  const [who, setWho] = useState(null)
+  const [startSheet, setStartSheet] = useState(false)
+  const [snapKid, setSnapKid] = useState(null)
   const [lessonItem, setLessonItem] = useState(null)
-  const kid = s.kids.find((k) => k.id === kidId) || s.kids[0]
-  if (!kid) return (<div className="page"><div className="empty"><h2>Add a child to get started</h2><a className="btn primary" href="#more">Open More</a></div></div>)
-  rememberedKid = kid.id
+  if (!s.kids.length) return (<div className="page"><div className="empty"><h2>Add a child to get started</h2><a className="btn primary" href="#more">Open More</a></div></div>)
 
-  const items = itemsFor(s, kid.id, date)
-  const overdue = overdueFor(s, kid.id, date)
+  const isToday = date === today()
   const school = isSchoolDay(s, date)
-  const loopAll = loopToday(s, kid.id, date, extra)
-  const loop = school ? loopAll : { done: loopAll.done, upcoming: loopAll.upcoming.slice(0, extra) }
   const holiday = isHoliday(s, date)
-  const present = !!s.attendance[attKey(kid.id, date)]
-  const days = attendanceDays(s, kid.id, s.family.yearStart, s.family.yearEnd).length
-  const total = items.length + loop.done.length + loop.upcoming.length
-  const doneCount = items.filter((i) => i.done).length + loop.done.length
-  const openCount = items.filter((i) => !i.done).length + overdue.length
-  const allDone = total > 0 && doneCount === total && overdue.length === 0
+  const plans = s.kids.map((k) => {
+    const entries = dayPlan(s, k.id, date, extra[k.id] || 0)
+    const overdue = isToday ? overdueFor(s, k.id, date) : []
+    return { kid: k, entries, overdue, done: entries.filter((e) => e.done).length, open: entries.filter((e) => !e.done && !e.loop).length + overdue.length }
+  })
+  const all = plans.flatMap((p) => p.entries)
+  const dayStart = toMin(s.family.dayStart)
+  const lo = Math.floor(Math.min(dayStart, ...all.map((e) => e.start)) / 60) * 60
+  const hi = Math.ceil(Math.max(dayStart + 240, ...all.map((e) => e.start + e.mins)) / 60) * 60
+  const y = (m) => ((m - lo) * HOUR) / 60
+  const hours = []; for (let h = lo; h <= hi; h += 60) hours.push(h)
+  const overdue = plans.flatMap((p) => p.overdue.map((it) => ({ it, kid: p.kid })))
+  const hasLoop = isToday && s.kids.some((k) => s.loop[k.id]?.order.length)
+  const anyOpen = plans.some((p) => p.open > 0)
+  const opened = open && plans.find((p) => p.kid.id === open.kidId)?.entries.find((e) => e.key === open.key)
+  const start = weekStart(date)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => isSchoolDay(s, d) || d === date || d === today())
 
+  function check(kidId, e) {
+    if (e.kind === 'item') return toggleItem(e.itemId)
+    if (e.kind === 'loopdone') return undoLoop(e.logId)
+    if (!e.next) return toast('Loop subjects go in order. Finish the one before it first')
+    completeLoop(kidId, e.subjectId)
+    setExtra((x) => ({ ...x, [kidId]: Math.max(0, (x[kidId] || 0) - 1) }))
+  }
   function life(ids) {
     const moved = lifeHappened(ids, date)
     if (!moved) return toast('Nothing left to move. Today is clear')
     toast(`${moved} ${moved === 1 ? 'lesson' : 'lessons'} moved forward, starting ${fmt(nextSchoolDay(s, date), { weekday: 'long' })}`, { label: 'Undo', fn: undo })
   }
+  const pick = (kind, single) => (s.kids.length > 1 ? setWho(kind) : single([s.kids[0].id]))
+  const doLife = (ids) => { setWho(null); life(ids) }
+  const doLoop = (ids) => { setWho(null); setExtra((x) => ({ ...x, [ids[0]]: (x[ids[0]] || 0) + 1 })) }
 
   return (
-    <div className="page today">
-      <header className="marble slim">
-        <div className="label-plate">
-          <p className="plate-kicker">{fmt(date, { weekday: 'long' })}</p>
+    <div className={`page today kids-${Math.min(s.kids.length, 4)}`}>
+      <header className="cal-head">
+        <div>
+          <p className="cal-dow">{fmt(date, { weekday: 'long' })}</p>
           <h1>{fmt(date, { month: 'long', day: 'numeric' })}</h1>
         </div>
+        {!isToday && <button className="btn small" onClick={() => setDate(today())}>Back to today</button>}
       </header>
-      <KidTabs kids={s.kids} value={kid.id} onChange={(id) => { setKidId(id); setExtra(0) }} />
-
-      <section className="today-head">
-        <Avatar id={kid.avatar} size={56} />
-        <div className="today-head-text">
-          <h2>{kid.nick}</h2>
-          <p>{total ? `${doneCount} of ${total} done` : holiday ? holiday.label || 'Day off' : school ? 'Nothing planned yet' : 'No school planned today'}</p>
-        </div>
-        <button className={`attend ${present ? 'on' : ''}`} aria-pressed={present} onClick={() => update((d) => markPresent(d, kid.id, date, !present))}>
-          <span className="attend-dot" />{present ? 'Present' : 'Mark present'}<small>Day {days}{s.family.goalDays ? ` of ${s.family.goalDays}` : ''}</small>
-        </button>
-      </section>
-      {total > 0 && <div className="progress" aria-hidden="true"><i style={{ width: `${(doneCount / total) * 100}%` }} /></div>}
+      <nav className="cal-days" aria-label="Pick a day">
+        <button className="cal-step" aria-label="Last week" onClick={() => setDate(addDays(start, -7))}><Icon name="left" size={18} /></button>
+        {days.map((d) => (
+          <button key={d} className={`cal-day ${d === today() ? 'is-today' : ''} ${d === date ? 'on' : ''}`} aria-pressed={d === date} aria-label={fmt(d)} onClick={() => setDate(d)}>
+            <span>{DAY_NAMES[new Date(`${d}T12:00`).getDay()]}</span><b>{Number(d.slice(8))}</b>
+          </button>
+        ))}
+        <button className="cal-step" aria-label="Next week" onClick={() => setDate(addDays(start, 7))}><Icon name="right" size={18} /></button>
+      </nav>
 
       {overdue.length > 0 && (
-        <section className="block">
+        <section className="late">
           <h3>Left from earlier</h3>
-          <ul className="tasks">{overdue.map((it) => { const l = itemLabel(s, it); return <Row key={it.id} checked={false} onToggle={() => toggleItem(it.id)} onStart={it.lessonId ? () => setLessonItem(it.id) : null} subject={l.subject} title={l.title} color={l.color} tag={fmt(it.date, { weekday: 'short', month: 'short', day: 'numeric' })} /> })}</ul>
-        </section>
-      )}
-
-      {items.length > 0 && (
-        <section className="block">
-          {(overdue.length > 0 || loop.upcoming.length + loop.done.length > 0) && <h3>Today</h3>}
-          <ul className="tasks">{items.map((it) => { const l = itemLabel(s, it); return <Row key={it.id} checked={it.done} onToggle={() => toggleItem(it.id)} onStart={it.lessonId ? () => setLessonItem(it.id) : null} subject={l.subject} title={l.title} color={l.color} tag={it.lessonId ? 'Lesson' : null} /> })}</ul>
-        </section>
-      )}
-
-      {(loop.done.length > 0 || loop.upcoming.length > 0) && (
-        <section className="block">
-          <h3><Icon name="loop" size={16} /> From the loop</h3>
-          <ul className="tasks">
-            {loop.done.map((l) => <Row key={l.id} checked onToggle={() => undoLoop(l.id)} subject={l.name} title={l.title} color={s.subjects.find((x) => x.id === l.subjectId)?.color || '#888'} />)}
-            {loop.upcoming.map((l, i) => <Row key={l.key} checked={false} onToggle={() => { if (i === 0) { completeLoop(kid.id, l.subjectId); setExtra((e) => Math.max(0, e - 1)) } else toast('Loop subjects go in order. Finish the one above first, or reorder the loop on Week') }} subject={l.name} title={l.title} color={l.color} tag={i === 0 ? 'Next up' : null} />)}
+          <ul>
+            {overdue.map(({ it, kid }) => { const l = itemLabel(s, it); return (
+              <li key={it.id} style={{ '--c': l.color }}>
+                <Avatar id={kid.avatar} size={26} />
+                <span className="late-text"><b>{l.subject}</b> {l.title}<small>{kid.nick}, {fmt(it.date, { weekday: 'short', month: 'short', day: 'numeric' })}</small></span>
+                {it.lessonId && <button className="start-btn" onClick={() => setLessonItem(it.id)}><Icon name="play" size={13} /> Start</button>}
+                <Check checked={false} onChange={() => toggleItem(it.id)} label={`${l.subject} ${l.title}`} />
+              </li>) })}
           </ul>
-          {s.loop[kid.id]?.order.length > 0 && <button className="btn small ghost" onClick={() => setExtra((e) => e + 1)}><Icon name="plus" size={16} /> Do another loop subject</button>}
         </section>
       )}
 
-      {total === 0 && overdue.length === 0 && (
-        <div className="empty">
-          <h2>{holiday ? 'Enjoy the day off' : school ? 'A wide open day' : 'No school today'}</h2>
-          <p>{school ? 'Add subjects under More, or drag lessons onto today from Week' : 'Lessons pick back up on ' + fmt(nextSchoolDay(s, date), { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        </div>
-      )}
-      {allDone && <div className="all-done" role="status"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="M14 25l7 7 14-16" /></svg><strong>All done for today</strong></div>}
-
-      <div className="today-actions">
-        <button className="btn life" onClick={() => life([kid.id])} disabled={openCount === 0}><Icon name="umbrella" /> <span>Life Happened<small>{openCount ? `Slide ${openCount} unfinished forward` : 'Nothing left to move'}</small></span></button>
-        <button className="btn snap" onClick={() => setSnap(true)}><Icon name="camera" /> <span>Snap Work Sample<small>Save to the portfolio</small></span></button>
+      <div className="sched-scroll">
+        <section className="sched tasks" style={{ '--hour': `${HOUR}px`, '--n': s.kids.length }} aria-label={`Schedule for ${fmt(date)}`}>
+          <div className="sched-heads">
+            <button className="sched-corner" onClick={() => setStartSheet(true)} aria-label={`School starts at ${clock(dayStart, true)}. Change`} title="When school starts"><Icon name="clock" size={17} /></button>
+            {plans.map(({ kid, entries, done }) => {
+              const present = !!s.attendance[attKey(kid.id, date)]
+              const n = entries.length
+              const dayN = attendanceDays(s, kid.id, s.family.yearStart, s.family.yearEnd).length
+              return (
+                <div className="sched-kid" key={kid.id}>
+                  <div className="sched-kid-name"><Avatar id={kid.avatar} size={28} /><b>{kid.nick}</b></div>
+                  <div className="sched-kid-meta">
+                    <span className={n && done === n ? 'all' : ''}>{n ? (done === n ? 'All done' : `${done} of ${n} done`) : 'Nothing planned'}</span>
+                    <button className={`present ${present ? 'on' : ''}`} aria-pressed={present} title={`Day ${dayN}${s.family.goalDays ? ` of ${s.family.goalDays}` : ''}`} onClick={() => update((d) => markPresent(d, kid.id, date, !present))}>{present ? <><Icon name="today" size={14} /> Present</> : 'Mark present'}</button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="sched-body" style={{ height: y(hi) + 16 }}>
+            {hours.map((h) => <div key={h} className="hr" style={{ top: y(h) }}><span>{clock(h)}</span></div>)}
+            <div className="sched-gutter" aria-hidden="true" />
+            {plans.map(({ kid, entries }) => (
+              <div className="sched-col" key={kid.id}>
+                {entries.map((e) => (
+                  <Block key={e.key} e={e} top={y(e.start)} height={Math.max(44, (e.mins * HOUR) / 60 - 5)}
+                    onOpen={() => setOpen({ key: e.key, kidId: kid.id })} onCheck={() => check(kid.id, e)} onStart={() => setLessonItem(e.itemId)} />
+                ))}
+              </div>
+            ))}
+            {isToday && now >= lo && now <= hi && <div className="now-line" style={{ top: y(now) }} role="img" aria-label={`Now, ${clock(now, true)}`} />}
+            {all.length === 0 && (
+              <div className="sched-empty">
+                <strong>{holiday ? 'Enjoy the day off' : school ? 'Nothing planned yet' : 'No school this day'}</strong>
+                <span>{school && !holiday ? 'Add subjects under More, or drag lessons onto this day from Week' : `Lessons pick back up ${fmt(nextSchoolDay(s, date), { weekday: 'long', month: 'long', day: 'numeric' })}`}</span>
+              </div>
+            )}
+          </div>
+        </section>
       </div>
-      {s.kids.length > 1 && <button className="link-btn" onClick={() => life(s.kids.map((k) => k.id))}>Life happened for everyone today</button>}
-      {snap && <SampleModal kidId={kid.id} onClose={() => setSnap(false)} />}
+
+      <div className="cal-actions">
+        {isToday && <button className="btn" onClick={() => pick('life', life)} disabled={!anyOpen} title={anyOpen ? 'Move unfinished lessons forward' : 'Nothing left to move'}><Icon name="umbrella" size={20} /> Life happened</button>}
+        <button className="btn" onClick={() => setSnapKid(s.kids[0].id)}><Icon name="camera" size={20} /> Snap work</button>
+        {hasLoop && <button className="btn" onClick={() => pick('loop', doLoop)}><Icon name="loop" size={20} /> Another loop subject</button>}
+        <a className="btn" href="#lessons"><Icon name="lesson" size={20} /> Make a lesson</a>
+      </div>
+
+      {opened && <LessonSheet key={opened.key} e={opened} kid={s.kids.find((k) => k.id === open.kidId)} date={date} onClose={() => setOpen(null)} onCheck={() => check(open.kidId, opened)} onStart={() => setLessonItem(opened.itemId)} />}
+      {who && <WhoSheet kind={who} kids={s.kids} onClose={() => setWho(null)} onPick={who === 'life' ? doLife : doLoop} />}
+      {startSheet && <StartSheet s={s} onClose={() => setStartSheet(false)} />}
+      {snapKid && <SampleModal kidId={snapKid} onClose={() => setSnapKid(null)} />}
       {lessonItem && <StartLesson itemId={lessonItem} onClose={() => setLessonItem(null)} />}
-      <a className="make-link" href="#lessons"><Icon name="lesson" size={18} /> Make a lesson from a page, a book, a quick check or any topic</a>
     </div>
   )
 }
