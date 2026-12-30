@@ -10,7 +10,7 @@ const check = (n, c, x = '') => { if (c) { pass++; console.log('PASS', n) } else
 const T = '2026-12-30' // a Wednesday
 const days = [1, 2, 3, 4, 5]
 // An older save: no chores, rewards or coins anywhere in it.
-const state = { v: 1, setupDone: true, family: { rhythm: 'structured', schoolDays: days, yearStart: '2026-08-10', yearEnd: '2027-05-28', goalDays: 180, holidays: [], autoAttend: true, lifeMode: 'shift', showLinks: true, state: 'FL' },
+const state = { v: 1, setupDone: true, family: { rhythm: 'structured', schoolDays: days, yearStart: '2026-08-10', yearEnd: '2027-05-28', view: 'day', goalDays: 180, holidays: [], autoAttend: true, lifeMode: 'shift', showLinks: true, state: 'FL' },
   kids: [{ id: 'k1', nick: 'Scout', avatar: 'g1', grade: '3' }, { id: 'k2', nick: 'Bug', avatar: 'b2', grade: '1' }],
   subjects: [{ id: 'm1', kidId: 'k1', name: 'Math', color: '#2447c6', curriculum: 'Saxon Math', mode: 'fixed', days, plan: { type: 'numbered', start: 1, label: 'Lesson' } }],
   items: [{ id: 'i0', kidId: 'k1', subjectId: 'm1', n: 0, date: '2026-12-29', done: true, doneOn: '2026-12-29' }, { id: 'i1', kidId: 'k1', subjectId: 'm1', n: 1, date: T, done: false }], loop: {}, loopLog: [], attendance: {}, books: [], trips: [], samples: [], lessons: [], results: [] }
@@ -24,7 +24,7 @@ const go = async (h) => { await p.goto(APP + h); await p.waitForTimeout(350) }
 const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('nhc.v1')))
 const coins = async (id) => parseInt(await p.locator(`[data-kid=${id}] .reward-head .coins`).innerText(), 10)
 const shot = (n) => p.screenshot({ path: `/tmp/nhc-shots/${n}-${W}.png` })
-const wide = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+const wide = async () => (await p.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth))) - W
 
 await go('#rewards')
 check('an older save opens and starts at 0 coins', await coins('k1') === 0)

@@ -23,10 +23,10 @@ function onRidge(x) {
   const [a, b] = [RIDGE[i], RIDGE[i + 1]]
   return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])
 }
-function Climb({ s }) {
+export function Climb({ s, date = today(), title = 'Rewards', kicker = null }) {
   const seen = {}
   const kids = s.kids.map((kid) => {
-    const p = dayProgress(s, kid.id, today())
+    const p = dayProgress(s, kid.id, date)
     const at = p.total ? p.done / p.total : 0
     const slot = Math.round(at * 8)
     seen[slot] = (seen[slot] ?? -1) + 1
@@ -35,6 +35,7 @@ function Climb({ s }) {
     return { kid, p, x, y: onRidge(x) }
   })
   const top = kids.filter((k) => k.p.total && k.p.done === k.p.total).length
+  const status = top === 0 ? 'Finish the day to reach the top' : top === kids.length ? 'Everyone made it to the top' : `${top} of ${kids.length} at the top`
   return (
     <section className="climb" aria-label="Today's climb">
       <svg viewBox="0 0 1000 210" preserveAspectRatio="none" aria-hidden="true">
@@ -42,7 +43,8 @@ function Climb({ s }) {
         <path d="M0 210V188L240 150 420 158 620 98 730 84 860 36 1000 96V210Z" fill="#fbf8f2" />
         <path d="M860 36L1000 96V210H790L842 120Z" fill="#c9d5df" />
       </svg>
-      <div className="climb-text"><h1>Rewards</h1><p>{top === 0 ? 'Finish the day to reach the top' : top === kids.length ? 'Everyone made it to the top' : `${top} of ${kids.length} at the top today`}</p></div>
+      <div className="climb-text">{kicker && <p className="climb-kick">{kicker}{top ? `, ${status}` : ''}</p>}<h1>{title}</h1>{!kicker && <p>{status}</p>}</div>
+      <svg className={`summit ${top ? 'lit' : ''}`} viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2L24 16 38 20 24 24 20 38 16 24 2 20 16 16Z" fill="#f6c66a" /></svg>
       {kids.map(({ kid, p, x, y }) => <span key={kid.id} className="climber" style={{ left: `${x}%`, top: `${y}%` }} title={`${kid.nick}, ${p.done} of ${p.total} done`}><Avatar id={kid.avatar} size={46} /></span>)}
     </section>
   )
@@ -73,6 +75,11 @@ function ChoreModal({ chore, kids, onClose }) {
         <button type="button" role="radio" aria-checked={!!c.once} className={c.once ? 'on' : ''} onClick={() => set({ once: c.once || today() })}>Just once</button>
       </div>
       {c.once ? <Field label="Which day"><input type="date" value={c.once} onChange={(e) => e.target.value && set({ once: e.target.value })} /></Field> : <DayPicker value={c.days} onChange={(days) => set({ days })} />}
+      {!c.once && kids.length > 1 && <>
+        <label className="switch-row"><input type="checkbox" checked={(c.turns || []).length > 1} onChange={(e) => set({ turns: e.target.checked ? [c.kidId, ...kids.map((k) => k.id).filter((id) => id !== c.kidId)] : null })} /> Take turns, a new child each week</label>
+        {(c.turns || []).length > 1 && <div className="chips small">{kids.map((k) => <button type="button" key={k.id} aria-pressed={c.turns.includes(k.id)} className={c.turns.includes(k.id) ? 'on' : ''} onClick={() => { const t = c.turns.includes(k.id) ? c.turns.filter((x) => x !== k.id) : [...c.turns, k.id]; if (t.length > 1) set({ turns: t }) }}>{k.nick}</button>)}</div>}
+      </>}
+      <Field label="When"><select value={c.part || ''} onChange={(e) => set({ part: e.target.value || null })}><option value="">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></Field>
       <div className="modal-actions">
         {chore && <button className="btn danger" onClick={() => { update((d) => { d.chores = d.chores.filter((x) => x.id !== c.id) }, { undoable: true }); toast('Chore removed. Coins already earned stay', { label: 'Undo', fn: undo }); onClose() }}>Remove</button>}
         <button className="btn primary" disabled={!ok} onClick={save}>{chore ? 'Save' : 'Add chore'}</button>
@@ -148,7 +155,7 @@ export default function Rewards() {
         </section>
         <section className="card">
           <h2>Chores and routines</h2>
-          <ul className="rec-list">{s.chores.filter((c) => !c.once || !Object.keys(s.choreLog).some((k) => k.startsWith(c.id + '|'))).map((c) => <li key={c.id}><span><strong>{c.title}</strong><span>{nick(c.kidId)}, {howOften(c)}</span></span><button className="btn small" onClick={() => setChore(c)}>Edit</button></li>)}</ul>
+          <ul className="rec-list">{s.chores.filter((c) => !c.once || !Object.keys(s.choreLog).some((k) => k.startsWith(c.id + '|'))).map((c) => <li key={c.id}><span><strong>{c.title}</strong><span>{(c.turns || []).length > 1 && !c.once ? `Turns: ${c.turns.map(nick).filter(Boolean).join(', ')}` : nick(c.kidId)}, {howOften(c)}</span></span><button className="btn small" onClick={() => setChore(c)}>Edit</button></li>)}</ul>
           <button className="btn ghost" onClick={() => setChore('new')}><Icon name="plus" size={18} /> Add a chore</button>
         </section>
       </div>

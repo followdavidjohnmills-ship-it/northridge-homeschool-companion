@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { CURRICULA } from './data.js'
+import { CoverPicker, SubjectArt } from './covers.jsx'
 import { addSubject, removeSubject, scheduleSubject, setSubjectMode, today, update, useStore } from './store.js'
 import { DayPicker, Field, Modal, toast } from './ui.jsx'
 
@@ -87,12 +88,12 @@ export default function SubjectEditor({ subjectId, kidId, onClose }) {
     update((d) => {
       if (existing) {
         const sub = d.subjects.find((x) => x.id === existing.id)
-        Object.assign(sub, { name: f.name.trim(), curriculum: f.curriculum.trim(), days: f.days, plan })
+        Object.assign(sub, { name: f.name.trim(), curriculum: f.curriculum.trim(), days: f.days, plan, cover: f.cover || null })
         if (sub.mode !== f.mode) setSubjectMode(d, sub, f.mode)
         else scheduleSubject(d, sub, today())
       } else {
         const targets = alsoAll ? d.kids.map((k) => k.id) : [kidId]
-        targets.forEach((id) => addSubject(d, { kidId: id, name: f.name.trim(), curriculum: f.curriculum.trim(), mode: f.mode, days: f.days, plan: structuredClone(plan) }))
+        targets.forEach((id) => addSubject(d, { kidId: id, name: f.name.trim(), curriculum: f.curriculum.trim(), mode: f.mode, days: f.days, plan: structuredClone(plan) }).cover = f.cover || null)
       }
     })
     toast(existing ? 'Subject saved and the schedule is updated' : 'Subject added')
@@ -103,6 +104,7 @@ export default function SubjectEditor({ subjectId, kidId, onClose }) {
       <CurriculumList />
       <Field label="Subject"><input autoFocus={!existing} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Math" /></Field>
       <Field label="Curriculum or book" hint="Pick a common one or type anything"><input list="curricula" value={f.curriculum} onChange={(e) => set({ curriculum: e.target.value })} placeholder="Optional" /></Field>
+      <CoverPicker value={f.cover} onChange={(cover) => set({ cover })}><SubjectArt name={f.name} /></CoverPicker>
       <span className="field-label">How it fits the week</span>
       <div className="seg" role="radiogroup" aria-label="Schedule type">
         <button type="button" role="radio" aria-checked={f.mode === 'fixed'} className={f.mode === 'fixed' ? 'on' : ''} onClick={() => set({ mode: 'fixed' })}>Set days</button>

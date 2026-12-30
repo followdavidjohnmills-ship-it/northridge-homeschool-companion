@@ -43,6 +43,9 @@ export function blankState() {
     choreLog: {}, // 'choreId|date' -> { kidId, title, coins }
     rewards: [], // { id, title, cost }
     spends: [], // { id, kidId, title, cost, date }
+    shelf: [], // books being read, with a plan
+    readLog: {}, // 'bookId|date' -> { kidId, n, from, coins }
+    timers: {}, // 'date|card' -> { on, at, spent seconds }
     results: [], // a child's finished made lesson: { id, lessonId, kidId, date, right, total, answers }
   }
 }
@@ -404,10 +407,20 @@ export const LESSON_COINS = 2
 export const lessonCoins = (s) => s.family.lessonCoins ?? LESSON_COINS
 export const choreKey = (id, date) => `${id}|${date}`
 const onceDone = (s, id) => Object.keys(s.choreLog).find((k) => k.startsWith(id + '|'))
+// A chore can take turns: a different child each week, in order.
+const weekNo = (date) => Math.round(parseDate(weekStart(date)).getTime() / 6048e5)
+export function choreKid(s, c, date, ahead = 0) {
+  const turns = (c.turns || []).filter((id) => s.kids.some((k) => k.id === id))
+  if (c.once || turns.length < 2) return c.kidId
+  const n = weekNo(date) - weekNo(c.from || date) + ahead
+  return turns[((n % turns.length) + turns.length) % turns.length]
+}
 // A one time chore that did not get done waits on today until it does.
 export function choresFor(s, kidId, date) {
-  return s.chores.filter((c) => c.kidId === kidId).filter((c) => {
-    if (s.choreLog[choreKey(c.id, date)]) return true
+  return s.chores.filter((c) => {
+    const log = s.choreLog[choreKey(c.id, date)]
+    if (log) return log.kidId === kidId
+    if (choreKid(s, c, date) !== kidId) return false
     if (c.once) return !onceDone(s, c.id) && (c.once === date || (c.once < date && date === today()))
     return c.days.includes(dow(date)) && date >= (c.from || '')
   }).map((c) => ({ ...c, done: !!s.choreLog[choreKey(c.id, date)] }))
@@ -417,13 +430,13 @@ export function toggleChore(id, date) {
     const c = s.chores.find((x) => x.id === id)
     const key = choreKey(id, date)
     if (s.choreLog[key]) delete s.choreLog[key]
-    else if (c) s.choreLog[key] = { kidId: c.kidId, title: c.title, coins: c.coins }
+    else if (c) s.choreLog[key] = { kidId: choreKid(s, c, date), title: c.title, coins: c.coins }
   })
 }
 export function coinBalance(s, kidId) {
   const mine = (list) => list.filter((x) => x.kidId === kidId)
   const sum = (list, k = 'coins') => list.reduce((n, x) => n + (Number(x[k]) || 0), 0)
-  return sum(mine(s.items.filter((it) => it.done))) + sum(mine(s.loopLog)) + sum(mine(Object.values(s.choreLog))) - sum(mine(s.spends), 'cost')
+  return sum(mine(s.items.filter((it) => it.done))) + sum(mine(s.loopLog)) + sum(mine(Object.values(s.choreLog))) + sum(mine(Object.values(s.readLog))) - sum(mine(s.spends), 'cost')
 }
 export function redeem(kidId, rewardId) {
   let ok = false
@@ -435,8 +448,91 @@ export function redeem(kidId, rewardId) {
   }, { undoable: true })
   return ok
 }
-// Lessons and chores together for one child on one day.
+// ---------- bookshelf and reading plans ----------
+// { id, kidId, title, author, unit: pages | chapters, total, at, per, days, cover, look, doneOn, from }
+export const readKey = (id, date) => `${id}|${date}`
+export function readsFor(s, kidId, date) {
+  return s.shelf.filter((b) => b.kidId === kidId).filter((b) => s.readLog[readKey(b.id, date)] || (!b.doneOn && b.days.includes(dow(date)) && date >= (b.from || '')))
+    .map((b) => ({ ...b, log: s.readLog[readKey(b.id, date)] || null }))
+}
+export function toggleRead(id, date) {
+  update((s) => {
+    const b = s.shelf.find((x) => x.id === id)
+    const key = readKey(id, date)
+    if (!b) return
+    const log = s.readLog[key]
+    if (log) {
+      b.at = Math.max(0, b.at - log.n)
+      delete s.readLog[key]
+      if (b.doneOn) { b.doneOn = null; s.books = s.books.filter((x) => x.id !== `shelf-${id}`) }
+      return
+    }
+    const n = Math.min(b.per, b.total - b.at)
+    if (n <= 0) return
+    s.readLog[key] = { kidId: b.kidId, n, from: b.at, coins: lessonCoins(s) }
+    b.at += n
+    if (b.at >= b.total) finishBook(s, b, date)
+  })
+}
+// A finished book goes straight into the Portfolio book log.
+export function finishBook(s, b, date) {
+  b.at = b.total
+  b.doneOn = date
+  s.books = s.books.filter((x) => x.id !== `shelf-${b.id}`)
+  s.books.push({ id: `shelf-${b.id}`, kidId: b.kidId, title: b.title, author: b.author, amount: `${b.total} ${b.unit}`, date })
+}
+export function bookFinish(s, b) {
+  if (b.doneOn || !b.days.length || !b.per) return null
+  let left = Math.ceil((b.total - b.at) / b.per)
+  let d = s.readLog[readKey(b.id, today())] ? today() : addDays(today(), -1)
+  for (let i = 0; left > 0 && i < 4000; i++) { d = addDays(d, 1); if (b.days.includes(dow(d))) left-- }
+  return d
+}
+
+// ---------- the board ----------
+// Every lesson, chore and reading for one child on one day, each with a status: todo, doing or done.
+export const partOf = (min) => (min < 720 ? 'morning' : min < 1020 ? 'afternoon' : 'evening')
+export const timerKey = (date, id) => `${date}|${id}`
+export function boardFor(s, kidId, date, extra = 0) {
+  const isToday = date === today()
+  const out = dayPlan(s, kidId, date, extra).map((e) => ({ ...e, type: 'lesson', id: e.itemId || (e.kind === 'loopdone' ? `log:${e.logId}` : `loop:${e.subjectId}`), tid: e.itemId || `loop:${e.subjectId}`, part: partOf(e.start), coins: lessonCoins(s) }))
+  if (isToday) {
+    const late = s.items.filter((it) => it.kidId === kidId && it.date < date && (!it.done || it.doneOn === date))
+    late.forEach((it) => { const l = itemLabel(s, it); const sub = s.subjects.find((x) => x.id === it.subjectId); out.push({ type: 'lesson', kind: 'item', id: it.id, tid: it.id, itemId: it.id, subjectId: it.subjectId, lessonId: it.lessonId || null, subject: l.subject, title: l.title, color: l.color, done: !!it.done, late: it.date, mins: it.mins || sub?.minutes || DEFAULT_MIN, part: null, coins: lessonCoins(s) }) })
+  }
+  out.forEach((e) => { const sub = s.subjects.find((x) => x.id === e.subjectId); const it = e.itemId && s.items.find((x) => x.id === e.itemId); e.cover = sub?.cover || null; e.curriculum = sub?.curriculum || ''; e.steps = it?.steps || []; e.note = it?.note || '' })
+  readsFor(s, kidId, date).forEach((b) => { const from = b.log ? b.log.from : b.at; const n = b.log ? b.log.n : Math.min(b.per, b.total - b.at); out.push({ type: 'read', id: `read:${b.id}`, tid: `read:${b.id}`, book: b, subject: b.title, title: b.unit === 'chapters' ? (n === 1 ? `Chapter ${from + 1}` : `Chapters ${from + 1} to ${from + n}`) : `Pages ${from + 1} to ${from + n}`, done: !!b.log, mins: 20, part: null, coins: lessonCoins(s), steps: [] }) })
+  choresFor(s, kidId, date).forEach((c) => out.push({ type: 'chore', id: `chore:${c.id}`, tid: `chore:${c.id}`, chore: c, subject: c.title, title: '', done: c.done, late: c.once && c.once < date && !c.done ? c.once : null, mins: 0, part: c.part || null, coins: c.coins, steps: [], next: (c.turns || []).length > 1 && !c.once ? choreKid(s, c, date, 1) : null }))
+  return out.map((e) => { const t = s.timers[timerKey(date, e.tid)]; return { ...e, kidId, timer: t || null, status: e.done ? 'done' : t?.on ? 'doing' : 'todo' } })
+}
+export const timerSecs = (t, now = Date.now()) => (t ? Math.max(0, Math.round((t.spent || 0) + (t.at ? (now - t.at) / 1000 : 0))) : 0)
+// action: start, pause, clear (back to do) or stop (finished). Time already spent is kept.
+export function setTimer(date, tid, action) {
+  update((s) => {
+    const key = timerKey(date, tid)
+    const t = s.timers[key]
+    if (!t && action !== 'start') return
+    const spent = timerSecs(t)
+    s.timers[key] = { on: action === 'start' || action === 'pause', at: action === 'start' ? Date.now() : null, spent }
+    const old = addDays(today(), -30)
+    Object.keys(s.timers).forEach((k) => k.slice(0, 10) < old && delete s.timers[k])
+  })
+}
+export function saveSteps(itemId, steps, note) {
+  update((s) => { const it = s.items.find((x) => x.id === itemId); if (it) { it.steps = steps; it.note = note } })
+}
 export function dayProgress(s, kidId, date) {
-  const all = [...dayPlan(s, kidId, date), ...choresFor(s, kidId, date)]
+  const all = boardFor(s, kidId, date)
   return { total: all.length, done: all.filter((x) => x.done).length }
+}
+
+// ---------- each child's color ----------
+export const TINTS = [
+  { id: 'sky', name: 'Sky', bg: '#d3e6fb', deep: '#2460a7' }, { id: 'rose', name: 'Rose', bg: '#fbdadf', deep: '#ad3553' },
+  { id: 'gold', name: 'Gold', bg: '#fbe7b8', deep: '#8a5f06' }, { id: 'mint', name: 'Mint', bg: '#cdeedd', deep: '#1c7153' },
+  { id: 'lilac', name: 'Lilac', bg: '#e3dcfa', deep: '#5d42b0' }, { id: 'clay', name: 'Clay', bg: '#f9dcc7', deep: '#9c4c19' },
+  { id: 'lagoon', name: 'Lagoon', bg: '#c8ecee', deep: '#0d6b73' }, { id: 'moss', name: 'Moss', bg: '#e2ebc3', deep: '#566312' },
+]
+export function tintOf(s, kid) {
+  return TINTS.find((t) => t.id === kid?.tint) || TINTS[Math.max(0, s.kids.findIndex((k) => k.id === kid?.id)) % TINTS.length]
 }

@@ -89,7 +89,7 @@ function StartSheet({ s, onClose }) {
   )
 }
 
-function WhoSheet({ kind, kids, onPick, onClose }) {
+export function WhoSheet({ kind, kids, onPick, onClose }) {
   const title = { life: 'Life happened', loop: 'Another loop subject' }[kind]
   const sub = { life: 'Unfinished lessons slide forward to the next school day. Who is this for?', loop: 'Who is doing another one?' }[kind]
   return (
@@ -103,10 +103,9 @@ function WhoSheet({ kind, kids, onPick, onClose }) {
   )
 }
 
-export default function Today() {
+export default function Today({ date, setDate }) {
   const s = useStore()
   const now = useNow()
-  const [date, setDate] = useState(today())
   const [extra, setExtra] = useState({})
   const [open, setOpen] = useState(null) // { key, kidId }
   const [who, setWho] = useState(null)
@@ -160,7 +159,6 @@ export default function Today() {
           <p className="cal-dow">{fmt(date, { weekday: 'long' })}</p>
           <h1>{fmt(date, { month: 'long', day: 'numeric' })}</h1>
         </div>
-        <img className="nr-mark" src="./icon.svg" alt="Northridge Learning" width="40" height="40" />
         {!isToday && <button className="btn small" onClick={() => setDate(today())}>Back to today</button>}
       </header>
       <nav className="cal-days" aria-label="Pick a day">

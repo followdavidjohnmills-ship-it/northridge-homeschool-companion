@@ -3,18 +3,19 @@ import { Avatar } from '../avatars.jsx'
 import { NORTHRIDGE_LINKS, RHYTHMS, US_STATES, gradeLabel } from '../data.js'
 import { blobToDataURL, clearPhotos, dataURLToBlob, getPhoto, putPhoto } from '../photos.js'
 import SubjectEditor from '../SubjectEditor.jsx'
-import { DAY_NAMES, attendanceDays, attKey, blankState, completedLog, doneCount, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, subjectProgress, toCSV, today, uid, undo, update, useStore } from '../store.js'
+import { DAY_NAMES, TINTS, attendanceDays, attKey, blankState, completedLog, doneCount, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, subjectProgress, toCSV, today, uid, undo, update, useStore } from '../store.js'
 import { DayPicker, Field, Icon, Modal, toast } from '../ui.jsx'
 import { KidFields } from './Setup.jsx'
 
 function KidModal({ kid, onClose }) {
-  const [k, setK] = useState(kid || { id: uid(), nick: '', avatar: 'n1', grade: '1' })
+  const [k, setK] = useState(kid || { id: uid(), nick: '', avatar: 'n1', grade: '1', tint: TINTS[getState().kids.length % TINTS.length].id })
   const save = () => { update((d) => { const i = d.kids.findIndex((x) => x.id === k.id); const clean = { ...k, nick: k.nick.trim() }; if (i >= 0) d.kids[i] = clean; else { d.kids.push(clean); ensureLoop(d, k.id) } }); onClose() }
   const remove = () => {
     update((d) => {
       d.kids = d.kids.filter((x) => x.id !== k.id); d.subjects = d.subjects.filter((x) => x.kidId !== k.id); d.items = d.items.filter((x) => x.kidId !== k.id)
       d.loopLog = d.loopLog.filter((x) => x.kidId !== k.id); d.books = d.books.filter((x) => x.kidId !== k.id); d.samples = d.samples.filter((x) => x.kidId !== k.id)
-      d.chores = d.chores.filter((x) => x.kidId !== k.id); d.spends = d.spends.filter((x) => x.kidId !== k.id); Object.keys(d.choreLog).forEach((key) => d.choreLog[key].kidId === k.id && delete d.choreLog[key]); delete d.loop[k.id]
+      d.chores = d.chores.filter((x) => x.kidId !== k.id); d.spends = d.spends.filter((x) => x.kidId !== k.id); Object.keys(d.choreLog).forEach((key) => d.choreLog[key].kidId === k.id && delete d.choreLog[key])
+      d.shelf = d.shelf.filter((x) => x.kidId !== k.id); Object.keys(d.readLog).forEach((key) => d.readLog[key].kidId === k.id && delete d.readLog[key]); delete d.loop[k.id]
       Object.keys(d.attendance).forEach((key) => key.startsWith(k.id + '|') && delete d.attendance[key])
     }, { undoable: true })
     toast(`${k.nick} and their records were removed`, { label: 'Undo', fn: undo }); onClose()
@@ -55,7 +56,8 @@ export default function More() {
   }
   async function backup() {
     const photos = {}
-    for (const x of s.samples) { const b = await getPhoto(x.id).catch(() => null); if (b) photos[x.id] = await blobToDataURL(b) }
+    const ids = [...s.samples.map((x) => x.id), ...s.subjects.map((x) => x.cover), ...s.shelf.map((x) => x.cover)].filter(Boolean)
+    for (const id of ids) { const b = await getPhoto(id).catch(() => null); if (b) photos[id] = await blobToDataURL(b) }
     download(`homeschool-companion-backup-${today()}.json`, JSON.stringify({ app: 'nhc', v: 1, state: getState(), photos }), 'application/json')
   }
   async function restore(e) {

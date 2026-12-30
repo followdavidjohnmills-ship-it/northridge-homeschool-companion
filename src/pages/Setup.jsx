@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { GRADES, RHYTHMS, SUBJECT_IDEAS, gradeLabel } from '../data.js'
 import { AVATARS, AVATAR_NAMES, Avatar } from '../avatars.jsx'
-import { addSubject, rebuildAll, today, uid, update } from '../store.js'
+import { TINTS, addSubject, rebuildAll, today, uid, update } from '../store.js'
+import { sampleFamily } from '../sample.js'
+import { replaceState } from '../store.js'
 import { CurriculumList, LessonPlanFields } from '../SubjectEditor.jsx'
 import { Icon, Modal } from '../ui.jsx'
 
@@ -29,6 +31,8 @@ export function KidFields({ kid, onChange }) {
         </label>
       </div>
       <AvatarPicker value={kid.avatar} onChange={(avatar) => onChange({ ...kid, avatar })} />
+      <span className="field-label">Card color</span>
+      <div className="tints" role="radiogroup" aria-label="Card color">{TINTS.map((t) => <button type="button" key={t.id} role="radio" aria-checked={kid.tint === t.id} aria-label={t.name} className={kid.tint === t.id ? 'on' : ''} style={{ background: t.bg, color: t.deep }} onClick={() => onChange({ ...kid, tint: t.id })} />)}</div>
     </>
   )
 }
@@ -37,7 +41,7 @@ export default function Setup() {
   const [step, setStep] = useState(0)
   const [rhythm, setRhythm] = useState('structured')
   const [coopDay, setCoopDay] = useState(3)
-  const [kids, setKids] = useState([{ id: uid(), nick: '', avatar: 'b1', grade: '3' }])
+  const [kids, setKids] = useState([{ id: uid(), nick: '', avatar: 'b1', grade: '3', tint: 'sky' }])
   const [picks, setPicks] = useState([{ name: 'Math', kind: 'core', curriculum: '', plan: { type: 'open' } }, { name: 'Language Arts', kind: 'core', curriculum: '', plan: { type: 'open' } }, { name: 'Reading', kind: 'core', curriculum: '', plan: { type: 'open' } }])
   const [custom, setCustom] = useState('')
   const [planFor, setPlanFor] = useState(null)
@@ -83,6 +87,7 @@ export default function Setup() {
           <p className="plate-kicker">Northridge</p>
           <h1>Homeschool Companion</h1>
           <p>Works with any curriculum and any style of homeschool</p>
+          <button className="btn small" onClick={() => { replaceState(sampleFamily()); location.hash = 'today' }}>Look around with a sample family</button>
         </div>
       </header>
       <div className="setup-body">
@@ -122,7 +127,7 @@ export default function Setup() {
                 <KidFields kid={k} onChange={(nk) => setKids((ks) => ks.map((x) => (x.id === k.id ? nk : x)))} />
               </div>
             ))}
-            <button className="btn ghost" onClick={() => setKids((ks) => [...ks, { id: uid(), nick: '', avatar: AVATARS[ks.length % AVATARS.length], grade: '1' }])}><Icon name="plus" size={18} /> Add another child</button>
+            <button className="btn ghost" onClick={() => setKids((ks) => [...ks, { id: uid(), nick: '', avatar: AVATARS[ks.length % AVATARS.length], grade: '1', tint: TINTS[ks.length % TINTS.length].id }])}><Icon name="plus" size={18} /> Add another child</button>
           </section>
         )}
 
