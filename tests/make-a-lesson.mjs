@@ -16,7 +16,7 @@ await fetch(MOCK + '/_reset')
 const NICKS = ['Scout', 'Bug']
 // Picture data is left out of the name search: random base64 can contain "Bug" by chance.
 const textOf = (x) => JSON.stringify(x, (k, v) => (k === 'data' ? '' : v))
-const STATE = { v: 1, setupDone: true, family: { rhythm: 'structured', schoolDays: [1, 2, 3, 4, 5, 6, 0], coopDay: null, yearStart: '2026-08-10', yearEnd: '2027-05-28', holidays: [], state: 'FL', goalDays: 180, autoAttend: true, lifeMode: 'shift', showLinks: true },
+const STATE = { v: 1, setupDone: true, family: { view: 'day', rhythm: 'structured', schoolDays: [1, 2, 3, 4, 5, 6, 0], coopDay: null, yearStart: '2026-08-10', yearEnd: '2027-05-28', holidays: [], state: 'FL', goalDays: 180, autoAttend: true, lifeMode: 'shift', showLinks: true },
   kids: [{ id: 'k1', nick: 'Scout', avatar: 'g1', grade: '3' }, { id: 'k2', nick: 'Bug', avatar: 'b2', grade: '5' }], subjects: [], items: [], loop: {}, loopLog: [], attendance: {}, books: [], trips: [], samples: [], lessons: [], results: [] }
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' })
@@ -57,6 +57,11 @@ check('it shows as ready to teach', /Ready to teach/.test(await page.locator('ma
 
 // Today and Week
 await page.goto(APP + '/#today'); await page.waitForSelector('.task')
+await page.locator('.views button', { hasText: 'Board' }).click(); await page.waitForSelector('.bcard')
+await page.locator('.bcard .tbtn').first().click(); await page.waitForTimeout(400)
+check('play on the Board opens the lesson and starts its timer', await page.locator('.player, .modal').count() > 0 && await page.locator('.bcol.doing .bcard').count() === 1)
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nhc.v1')); s.family.view = 'day'; s.timers = {}; localStorage.setItem('nhc.v1', JSON.stringify(s)) })
+await page.reload(); await page.waitForSelector('.task')
 const todayText = await page.locator('.tasks').innerText()
 check("it is on Scout's Today", /All about volcanoes/.test(todayText) && await page.locator('.start-btn').count() === 1)
 await page.goto(APP + '/#week'); await page.waitForSelector('.chip')

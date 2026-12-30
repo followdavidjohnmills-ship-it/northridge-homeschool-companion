@@ -149,6 +149,7 @@ export default function Board({ date, setDate }) {
     }
     if (e.done) flip()
     setTimer(date, e.tid, to === 'doing' ? 'start' : 'clear')
+    if (to === 'doing' && e.lessonId) setLessonItem(e.itemId) // a lesson made in the app opens as it starts
   }
   function doLife(ids) {
     setLife(false)
