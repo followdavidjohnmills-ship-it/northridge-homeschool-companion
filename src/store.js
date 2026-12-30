@@ -39,6 +39,10 @@ export function blankState() {
     trips: [],
     samples: [],
     lessons: [], // Make a Lesson: { id, kidId, mode, status: draft | approved, createdOn, lesson, source, cost, model, check }
+    chores: [], // { id, kidId, title, coins, days: [0-6], once: date | null, from }
+    choreLog: {}, // 'choreId|date' -> { kidId, title, coins }
+    rewards: [], // { id, title, cost }
+    spends: [], // { id, kidId, title, cost, date }
     results: [], // a child's finished made lesson: { id, lessonId, kidId, date, right, total, answers }
   }
 }
@@ -83,7 +87,7 @@ export function lessonTitle(sub, idx) {
   if (p.type === 'list') return p.list[idx] ?? ''
   return ''
 }
-const lessonLimit = (sub) => (sub.plan?.type === 'list' ? sub.plan.list.length : Infinity)
+const lessonLimit = (sub) => (sub.plan?.type === 'list' ? sub.plan.list.length : sub.plan?.type === 'numbered' && sub.plan.total ? Math.max(0, sub.plan.total - (sub.plan.start || 1) + 1) : Infinity)
 
 // Lay a subject's remaining lessons onto its days, from a date to the end of the school year.
 export function scheduleSubject(s, sub, from) {
@@ -94,9 +98,9 @@ export function scheduleSubject(s, sub, from) {
   let d = from
   if (!isSlot(s, sub, d)) d = nextSlot(s, sub, addDays(d, -0))
   const end = s.family.yearEnd
+  const taken = new Set(s.items.filter((it) => it.subjectId === sub.id && it.done).map((it) => it.date)) // a day whose lesson is done does not get a second one
   for (let guard = 0; guard < 400 && d <= end && idx < limit; guard++) {
-    s.items.push({ id: uid(), kidId: sub.kidId, subjectId: sub.id, n: idx, date: d, done: false, doneOn: null })
-    idx++
+    if (!taken.has(d)) { s.items.push({ id: uid(), kidId: sub.kidId, subjectId: sub.id, n: idx, date: d, done: false, doneOn: null }); idx++ }
     d = nextSlot(s, sub, d)
   }
 }
@@ -156,6 +160,7 @@ export function toggleItem(id) {
     if (!it) return
     it.done = !it.done
     it.doneOn = it.done ? today() : null
+    it.coins = it.done ? lessonCoins(s) : 0
     if (it.done && s.family.autoAttend) markPresent(s, it.kidId, today())
   })
 }
@@ -234,7 +239,7 @@ export function completeLoop(kidId, subjectId) {
     const sub = s.subjects.find((x) => x.id === subjectId)
     if (!sub) return
     const idx = L.pos[subjectId] || 0
-    s.loopLog.push({ id: uid(), kidId, subjectId, name: sub.name, title: lessonTitle(sub, idx), date: today() })
+    s.loopLog.push({ id: uid(), kidId, subjectId, name: sub.name, title: lessonTitle(sub, idx), date: today(), coins: lessonCoins(s) })
     L.pos[subjectId] = idx + 1
     L.next = (L.order.indexOf(subjectId) + 1) % L.order.length
     if (s.family.autoAttend) markPresent(s, kidId, today())
@@ -314,6 +319,7 @@ export function finishLesson({ itemId, lessonId, kidId, right, total, answers })
   update((d) => {
     let it = d.items.find((x) => x.id === itemId)
     if (!it) { it = { id: uid(), kidId, lessonId, subjectId: null, n: 0, date: today(), done: false, doneOn: null }; d.items.push(it) }
+    if (!it.done) it.coins = lessonCoins(d)
     it.done = true
     it.doneOn = today()
     d.results = d.results.filter((r) => r.itemId !== it.id)
@@ -373,4 +379,64 @@ export function setLessonTime({ itemId, subjectId, time, mins, everyDay }) {
       sub.time = time || null; sub.minutes = mins || null
     }
   })
+}
+
+// ---------- finish dates ----------
+export const doneCount = (s, sub) => s.items.filter((it) => it.subjectId === sub.id && it.done).length + s.loopLog.filter((l) => l.subjectId === sub.id).length
+// How far along a subject is, and the day its last lesson lands on. Null when there is no last lesson.
+// The date can run past the end of the school year, which is the point: it shows when a pace is too slow.
+export function subjectProgress(s, sub) {
+  const total = lessonLimit(sub)
+  if (!Number.isFinite(total) || !total) return null
+  const done = Math.min(doneCount(s, sub), total)
+  if (done >= total) return { total, done, finish: null }
+  if (sub.mode === 'loop' || !sub.days.length) return { total, done, finish: null }
+  const open = s.items.filter((it) => it.subjectId === sub.id && !it.done).map((it) => it.date).sort()
+  let left = total - done - open.length
+  let d = open.length && open[open.length - 1] >= today() ? open[open.length - 1] : addDays(today(), -1)
+  while (left-- > 0) d = nextSlot(s, sub, d)
+  return { total, done, finish: d }
+}
+
+// ---------- chores, coins and rewards ----------
+// Coins are saved on each finished lesson and chore, so changing a value later never changes a balance.
+export const LESSON_COINS = 2
+export const lessonCoins = (s) => s.family.lessonCoins ?? LESSON_COINS
+export const choreKey = (id, date) => `${id}|${date}`
+const onceDone = (s, id) => Object.keys(s.choreLog).find((k) => k.startsWith(id + '|'))
+// A one time chore that did not get done waits on today until it does.
+export function choresFor(s, kidId, date) {
+  return s.chores.filter((c) => c.kidId === kidId).filter((c) => {
+    if (s.choreLog[choreKey(c.id, date)]) return true
+    if (c.once) return !onceDone(s, c.id) && (c.once === date || (c.once < date && date === today()))
+    return c.days.includes(dow(date)) && date >= (c.from || '')
+  }).map((c) => ({ ...c, done: !!s.choreLog[choreKey(c.id, date)] }))
+}
+export function toggleChore(id, date) {
+  update((s) => {
+    const c = s.chores.find((x) => x.id === id)
+    const key = choreKey(id, date)
+    if (s.choreLog[key]) delete s.choreLog[key]
+    else if (c) s.choreLog[key] = { kidId: c.kidId, title: c.title, coins: c.coins }
+  })
+}
+export function coinBalance(s, kidId) {
+  const mine = (list) => list.filter((x) => x.kidId === kidId)
+  const sum = (list, k = 'coins') => list.reduce((n, x) => n + (Number(x[k]) || 0), 0)
+  return sum(mine(s.items.filter((it) => it.done))) + sum(mine(s.loopLog)) + sum(mine(Object.values(s.choreLog))) - sum(mine(s.spends), 'cost')
+}
+export function redeem(kidId, rewardId) {
+  let ok = false
+  update((s) => {
+    const r = s.rewards.find((x) => x.id === rewardId)
+    if (!r || coinBalance(s, kidId) < r.cost) return
+    s.spends.push({ id: uid(), kidId, title: r.title, cost: r.cost, date: today() })
+    ok = true
+  }, { undoable: true })
+  return ok
+}
+// Lessons and chores together for one child on one day.
+export function dayProgress(s, kidId, date) {
+  const all = [...dayPlan(s, kidId, date), ...choresFor(s, kidId, date)]
+  return { total: all.length, done: all.filter((x) => x.done).length }
 }

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Avatar } from '../avatars.jsx'
 import SampleModal from '../SampleModal.jsx'
 import { NorthridgeAd } from '../ads.jsx'
-import { DAY_NAMES, DAY_START, GAP_MIN, addDays, attKey, attendanceDays, clock, completeLoop, dayPlan, fmt, isHoliday, isSchoolDay, itemLabel, lifeHappened, markPresent, nextSchoolDay, overdueFor, setLessonTime, toHHMM, toMin, today, toggleItem, undo, undoLoop, update, useStore, weekStart } from '../store.js'
+import { ChoreRow } from './Rewards.jsx'
+import { DAY_NAMES, DAY_START, GAP_MIN, addDays, attKey, attendanceDays, choresFor, clock, completeLoop, dayPlan, fmt, isHoliday, isSchoolDay, itemLabel, lifeHappened, markPresent, nextSchoolDay, overdueFor, setLessonTime, toHHMM, toMin, today, toggleItem, undo, undoLoop, update, useStore, weekStart } from '../store.js'
 import { Check, Field, Icon, Modal, toast } from '../ui.jsx'
 import { StartLesson } from './Lessons.jsx'
 
@@ -130,6 +131,7 @@ export default function Today() {
   const hours = []; for (let h = lo; h <= hi; h += 60) hours.push(h)
   const overdue = plans.flatMap((p) => p.overdue.map((it) => ({ it, kid: p.kid })))
   const hasLoop = isToday && s.kids.some((k) => s.loop[k.id]?.order.length)
+  const chores = s.kids.map((k) => ({ kid: k, list: choresFor(s, k.id, date) })).filter((x) => x.list.length)
   const anyOpen = plans.some((p) => p.open > 0)
   const opened = open && plans.find((p) => p.kid.id === open.kidId)?.entries.find((e) => e.key === open.key)
   const start = weekStart(date)
@@ -158,6 +160,7 @@ export default function Today() {
           <p className="cal-dow">{fmt(date, { weekday: 'long' })}</p>
           <h1>{fmt(date, { month: 'long', day: 'numeric' })}</h1>
         </div>
+        <img className="nr-mark" src="./icon.svg" alt="Northridge Learning" width="40" height="40" />
         {!isToday && <button className="btn small" onClick={() => setDate(today())}>Back to today</button>}
       </header>
       <nav className="cal-days" aria-label="Pick a day">
@@ -226,13 +229,24 @@ export default function Today() {
         </section>
       </div>
 
+      {chores.length > 0 && (
+        <section className="chores" aria-label="Chores">
+          {chores.map(({ kid, list }) => (
+            <div key={kid.id} className="chore-kid">
+              <h3><Avatar id={kid.avatar} size={26} /> {kid.nick}'s chores</h3>
+              {list.map((c) => <ChoreRow key={c.id} c={c} date={date} />)}
+            </div>
+          ))}
+        </section>
+      )}
+
       <div className="cal-actions">
         {isToday && <button className="btn" onClick={() => pick('life', life)} disabled={!anyOpen} title={anyOpen ? 'Move unfinished lessons forward' : 'Nothing left to move'}><Icon name="umbrella" size={20} /> Life happened</button>}
         <button className="btn" onClick={() => setSnapKid(s.kids[0].id)}><Icon name="camera" size={20} /> Snap work</button>
         {hasLoop && <button className="btn" onClick={() => pick('loop', doLoop)}><Icon name="loop" size={20} /> Another loop subject</button>}
         <a className="btn" href="#lessons"><Icon name="lesson" size={20} /> Make a lesson</a>
       </div>
-      <NorthridgeAd s={s} kind={Number(date.slice(8)) % 2 ? 'paige' : 'testing'} spot="today" />
+      <NorthridgeAd s={s} kind="paige" spot="today" />
 
       {opened && <LessonSheet key={opened.key} e={opened} kid={s.kids.find((k) => k.id === open.kidId)} date={date} onClose={() => setOpen(null)} onCheck={() => check(open.kidId, opened)} onStart={() => setLessonItem(opened.itemId)} />}
       {who && <WhoSheet kind={who} kids={s.kids} onClose={() => setWho(null)} onPick={who === 'life' ? doLife : doLoop} />}

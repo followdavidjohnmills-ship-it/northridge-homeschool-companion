@@ -27,6 +27,14 @@ This is its own project. It shares no code, data or deployment with Paige.
   key and a printable version. The parent approves it before the child sees it, one tap puts it on
   Today, and results go to the portfolio. See `docs/make-a-lesson-handoff.md`.
 
+- **Rewards.** Chores, routines and one time errands with coins. Finished lessons earn coins too, and
+  each child spends them on rewards the parent sets. Avatars climb the Northridge mountain as the day
+  gets done. Coins are saved on each finished lesson, so changing a value never changes a balance.
+- **Finish dates.** Give numbered lessons a last number and More shows how far along the subject is,
+  the day it finishes, and a warning when that is after the last day of school.
+- **Free tests.** Links to Paige's free placement test and keeps the grade a parent picks for each
+  subject. The link carries only where it was tapped.
+
 ## Rules this app follows
 
 - **Children:** nickname and avatar only. The app never asks for a child's real name,

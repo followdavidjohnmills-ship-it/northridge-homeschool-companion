@@ -3,7 +3,7 @@ import { Avatar } from '../avatars.jsx'
 import { NORTHRIDGE_LINKS, RHYTHMS, US_STATES, gradeLabel } from '../data.js'
 import { blobToDataURL, clearPhotos, dataURLToBlob, getPhoto, putPhoto } from '../photos.js'
 import SubjectEditor from '../SubjectEditor.jsx'
-import { DAY_NAMES, attendanceDays, attKey, blankState, completedLog, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, toCSV, today, uid, undo, update, useStore } from '../store.js'
+import { DAY_NAMES, attendanceDays, attKey, blankState, completedLog, doneCount, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, subjectProgress, toCSV, today, uid, undo, update, useStore } from '../store.js'
 import { DayPicker, Field, Icon, Modal, toast } from '../ui.jsx'
 import { KidFields } from './Setup.jsx'
 
@@ -13,7 +13,8 @@ function KidModal({ kid, onClose }) {
   const remove = () => {
     update((d) => {
       d.kids = d.kids.filter((x) => x.id !== k.id); d.subjects = d.subjects.filter((x) => x.kidId !== k.id); d.items = d.items.filter((x) => x.kidId !== k.id)
-      d.loopLog = d.loopLog.filter((x) => x.kidId !== k.id); d.books = d.books.filter((x) => x.kidId !== k.id); d.samples = d.samples.filter((x) => x.kidId !== k.id); delete d.loop[k.id]
+      d.loopLog = d.loopLog.filter((x) => x.kidId !== k.id); d.books = d.books.filter((x) => x.kidId !== k.id); d.samples = d.samples.filter((x) => x.kidId !== k.id)
+      d.chores = d.chores.filter((x) => x.kidId !== k.id); d.spends = d.spends.filter((x) => x.kidId !== k.id); Object.keys(d.choreLog).forEach((key) => d.choreLog[key].kidId === k.id && delete d.choreLog[key]); delete d.loop[k.id]
       Object.keys(d.attendance).forEach((key) => key.startsWith(k.id + '|') && delete d.attendance[key])
     }, { undoable: true })
     toast(`${k.nick} and their records were removed`, { label: 'Undo', fn: undo }); onClose()
@@ -78,6 +79,10 @@ export default function More() {
         <button className="btn ghost" onClick={() => setKidModal('new')}><Icon name="plus" size={18} /> Add a child</button>
       </section>
 
+      {s.family.showLinks && (
+        <a className="card tests-link" href="#tests"><img src="./paige.jpg" alt="" width="56" height="56" /><span><strong>Free tests with Paige</strong><span className="hint">Find the right grade and save the results here</span></span><Icon name="right" /></a>
+      )}
+
       <section className="card">
         <h2>Subjects and curricula</h2>
         {s.kids.map((k) => (
@@ -85,8 +90,9 @@ export default function More() {
             <h3><Avatar id={k.avatar} size={24} /> {k.nick}</h3>
             <ul className="rec-list">
               {s.subjects.filter((x) => x.kidId === k.id).map((sub) => {
-                const done = s.items.filter((it) => it.subjectId === sub.id && it.done).length + s.loopLog.filter((l) => l.subjectId === sub.id).length
-                return (<li key={sub.id}><i className="dot" style={{ background: sub.color }} /><span><strong>{sub.name}</strong><span>{[sub.curriculum, sub.mode === 'loop' ? 'Loop' : sub.days.map((d) => DAY_NAMES[d]).join(' '), sub.plan.type !== 'open' ? `next: ${lessonTitle(sub, done) || 'finished'}` : ''].filter(Boolean).join(', ')}</span></span><button className="btn small" onClick={() => setSubModal({ subjectId: sub.id })}>Edit</button></li>)
+                const done = doneCount(s, sub)
+                const p = subjectProgress(s, sub)
+                return (<li key={sub.id}><i className="dot" style={{ background: sub.color }} /><span><strong>{sub.name}</strong><span>{[sub.curriculum, sub.mode === 'loop' ? 'Loop' : sub.days.map((d) => DAY_NAMES[d]).join(' '), sub.plan.type !== 'open' ? (p && p.done >= p.total ? 'finished' : `next: ${lessonTitle(sub, done) || 'finished'}`) : ''].filter(Boolean).join(', ')}</span>{p && p.done < p.total && <span className={`finish ${p.finish > s.family.yearEnd ? 'over' : ''}`}><progress value={p.done} max={p.total} aria-label={`${p.done} of ${p.total} lessons`} />{p.done} of {p.total}{p.finish ? `, finishes ${fmt(p.finish, { month: 'short', day: 'numeric', year: 'numeric' })}${p.finish > s.family.yearEnd ? ', after your last day' : ''}` : ''}</span>}</span><button className="btn small" onClick={() => setSubModal({ subjectId: sub.id })}>Edit</button></li>)
               })}
             </ul>
             <button className="btn ghost" onClick={() => setSubModal({ kidId: k.id })}><Icon name="plus" size={18} /> Add a subject for {k.nick}</button>

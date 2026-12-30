@@ -8,14 +8,18 @@ import PrintStudio from './pages/PrintStudio.jsx'
 import Portfolio from './pages/Portfolio.jsx'
 import More from './pages/More.jsx'
 import Lessons from './pages/Lessons.jsx'
+import Rewards from './pages/Rewards.jsx'
+import FreeTests from './pages/FreeTests.jsx'
 
 const TABS = [
   { id: 'today', label: 'Today', icon: 'today', page: Today },
   { id: 'week', label: 'Week', icon: 'week', page: Week },
+  { id: 'rewards', label: 'Rewards', icon: 'star', page: Rewards },
   { id: 'lessons', label: 'Lessons', icon: 'lesson', page: Lessons },
   { id: 'print', label: 'Print', icon: 'print', page: PrintStudio },
   { id: 'portfolio', label: 'Portfolio', icon: 'folder', page: Portfolio },
   { id: 'more', label: 'More', icon: 'more', page: More },
+  { id: 'tests', label: 'Free tests', icon: 'test', page: FreeTests, menu: false }, // opened from Rewards and More, so the phone bar stays short
 ]
 const routeNow = () => { const h = location.hash.replace('#', ''); return TABS.find((t) => t.id === h) ? h : 'today' }
 
@@ -28,8 +32,8 @@ export default function App() {
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
-        <div className="brand"><img src="./icon.svg" alt="" width="34" height="34" /><span>Homeschool<br />Companion</span></div>
-        {TABS.map((t) => (
+        <div className="brand"><img src="./icon.svg" alt="" width="34" height="34" /><span>Northridge<small>Homeschool Companion</small></span></div>
+        {TABS.filter((t) => t.menu !== false).map((t) => (
           <a key={t.id} href={`#${t.id}`} className={route === t.id ? 'on' : ''} aria-current={route === t.id ? 'page' : undefined}><Icon name={t.icon} /><span>{t.label}</span></a>
         ))}
       </nav>
