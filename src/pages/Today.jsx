@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Avatar } from '../avatars.jsx'
 import SampleModal from '../SampleModal.jsx'
 import { NorthridgeAd } from '../ads.jsx'
+import { OWN } from '../brand.js'
+import { connected } from '../lessons/api.js'
 import { ChoreRow } from './Rewards.jsx'
 import { DAY_NAMES, DAY_START, GAP_MIN, addDays, attKey, attendanceDays, choresFor, clock, completeLoop, dayPlan, fmt, isHoliday, isSchoolDay, itemLabel, lifeHappened, markPresent, nextSchoolDay, overdueFor, setLessonTime, toHHMM, toMin, today, toggleItem, undo, undoLoop, update, useStore, weekStart } from '../store.js'
 import { Check, Field, Icon, Modal, toast } from '../ui.jsx'
@@ -232,7 +234,7 @@ export default function Today({ date, setDate }) {
           {chores.map(({ kid, list }) => (
             <div key={kid.id} className="chore-kid">
               <h3><Avatar id={kid.avatar} size={26} /> {kid.nick}'s chores</h3>
-              {list.map((c) => <ChoreRow key={c.id} c={c} date={date} />)}
+              {list.map((c) => <ChoreRow key={c.id} c={c} date={date} kidId={kid.id} />)}
             </div>
           ))}
         </section>
@@ -242,7 +244,7 @@ export default function Today({ date, setDate }) {
         {isToday && <button className="btn" onClick={() => pick('life', life)} disabled={!anyOpen} title={anyOpen ? 'Move unfinished lessons forward' : 'Nothing left to move'}><Icon name="umbrella" size={20} /> Life happened</button>}
         <button className="btn" onClick={() => setSnapKid(s.kids[0].id)}><Icon name="camera" size={20} /> Snap work</button>
         {hasLoop && <button className="btn" onClick={() => pick('loop', doLoop)}><Icon name="loop" size={20} /> Another loop subject</button>}
-        <a className="btn" href="#lessons"><Icon name="lesson" size={20} /> Make a lesson</a>
+        {(!OWN || connected()) && <a className="btn" href="#lessons"><Icon name="lesson" size={20} /> Make a lesson</a>}
       </div>
       <NorthridgeAd s={s} kind="paige" spot="today" />
 

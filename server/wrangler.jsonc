@@ -1,0 +1,17 @@
+{
+  // The real app: serves the built site and keeps family accounts. One deploy, nothing to create by hand.
+  // Deploy: npm run deploy (see server/README.md)
+  "name": "homeschool-companion",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "../dist-app", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [
+    { "name": "ACCOUNT", "class_name": "Account" },
+    { "name": "FAMILY", "class_name": "Family" },
+    { "name": "REGISTRY", "class_name": "Registry" },
+    { "name": "SLOT", "class_name": "Slot" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account", "Family", "Registry", "Slot"] }],
+  "observability": { "enabled": true }
+  // Secrets: ADMIN_KEY (staff page), RESEND_API_KEY and EMAIL_FROM (password reset emails, optional)
+}

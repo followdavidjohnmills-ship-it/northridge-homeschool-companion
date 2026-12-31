@@ -718,3 +718,42 @@ progress::-moz-progress-bar { background: #e9a93a; }
 @media (prefers-reduced-motion: reduce) { .bcard, .climber, .summit, .party i, .party b { animation: none !important; } .party i { display: none; } }
 .board .climb-text { max-width: 74%; } .board .climb-text h1 { white-space: nowrap; }
 .label-plate .btn { margin-top: .8rem; }
+
+/* ---------- accounts, kids mode, family board, staff ---------- */
+.welcome { min-height: 100dvh; background: #edf2f7; display: grid; align-content: start; justify-items: center; }
+.welcome-art { position: relative; width: 100%; min-height: min(52vh, 460px); background: linear-gradient(#1c4a68, #12304a); color: #fbf8f2; padding: 1.3rem clamp(1.2rem, 6vw, 5rem) 9rem; overflow: hidden; }
+.welcome-art > svg { position: absolute; inset: auto 0 0; width: 100%; height: 250px; } .welcome-art > .wstar { inset: auto auto 222px calc(84% - 17px); width: 34px; height: 34px; }
+.welcome-art > :not(svg) { position: relative; } .welcome-art h1 { font-size: clamp(2.1rem, 7vw, 3.7rem); max-width: 13ch; margin-top: 1.6rem; } .welcome-art p { font-size: 1.1rem; margin-top: .7rem; max-width: 34ch; color: #dbe6ee; }
+.welcome-top { display: flex; align-items: center; gap: .8rem; font-size: 1.15rem; } .welcome-top img { border-radius: 14px; }
+.wstar { transform-box: fill-box; transform-origin: center; animation: twinkle 3s infinite; }
+.welcome-card { position: relative; background: #fff; border-radius: 24px; box-shadow: 0 18px 50px -18px rgba(18, 48, 74, .45); padding: 1.4rem; width: min(440px, calc(100% - 1.6rem)); margin: -5rem auto 2.5rem; }
+.welcome-card h2, .modal form h2, .recovery h2 { font-size: 1.45rem; margin-bottom: .5rem; } .welcome-card .hint, .modal form .hint { margin-bottom: .8rem; }
+.welcome-card .btn.block { margin: 0 0 .7rem; min-height: 52px; }
+.form-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 1rem; } .legal { margin-top: .8rem; display: flex; justify-content: center; gap: 1.2rem; flex-wrap: wrap; }
+.pw > span:nth-child(2) { position: relative; display: block; } .pw input { padding-right: 4.4rem !important; } .pw button { position: absolute; right: 4px; top: 4px; bottom: 4px; border: 0; background: var(--line-2); border-radius: 9px; font-weight: 700; padding: 0 .8rem; font-size: .88rem; }
+.form-err { background: var(--red-soft); color: #8f1f16; border-radius: 12px; padding: .65rem .9rem; margin: .2rem 0 .8rem; font-weight: 600; } .note-box { background: #fff4d6; border-radius: 12px; padding: .7rem .9rem; margin: .3rem 0 .8rem; font-size: .94rem; }
+.switch-row.small { font-weight: 500; font-size: .92rem; align-items: flex-start; } .or { text-align: center; }
+.big-code { font: 700 1.55rem/1.5 ui-monospace, Menlo, monospace; letter-spacing: .06em; background: #edf2f7; border-radius: 14px; padding: .8rem 1rem; text-align: center; margin: .9rem 0; overflow-wrap: anywhere; user-select: all; }
+.code-in { font: 700 1.5rem ui-monospace, Menlo, monospace !important; letter-spacing: .12em; text-align: center; text-transform: uppercase; } .copy-link { overflow-wrap: anywhere; background: #edf2f7; border-radius: 12px; padding: .7rem; margin: .8rem 0; font-size: .86rem; user-select: all; }
+.sync-pill { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; } .sync-pill i { width: 9px; height: 9px; border-radius: 50%; background: #2a8c66; } .sync-pill.go i { background: #2d8fd5; animation: beat 1s infinite; } .sync-pill.wait i { background: #e9a93a; } .sync-pill.bad i { background: #c23a2e; }
+@keyframes beat { 50% { opacity: .3; } }
+.nav-foot { margin-top: auto; padding: .5rem .8rem; } @media (max-width: 820px) { .nav-foot { display: none; } } @media (min-width: 821px) { .plan-top .sync-pill { display: none; } } @media (max-width: 480px) { .plan-top .sync-pill.ok, .plan-top .sync-pill.go { display: none; } }
+.acct-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .5rem; } .who-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
+.kid-bar { display: flex; align-items: center; justify-content: space-between; background: #16324e; color: #fff; padding: .45rem clamp(.6rem, 3vw, 2rem); } .leave-kids { background: rgba(255, 255, 255, .14); color: #fff; border-color: transparent; }
+.ok-bar { display: flex; align-items: center; gap: .6rem; width: 100%; border: 0; background: #f6c66a; color: #16263b; border-radius: 16px; padding: .7rem 1rem; margin-bottom: .7rem; font-weight: 600; text-align: left; } .ok-bar b { background: #16263b; color: #fff; border-radius: 50%; min-width: 30px; height: 30px; display: grid; place-items: center; } .ok-bar svg { margin-left: auto; flex: none; }
+.ok-row { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; } .ok-row > span { flex: 1 1 130px; min-width: 0; } .ok-row small { display: block; color: var(--ink-2); }
+.bcard-main em.wait { background: #f6c66a; color: #16263b; }
+.fam-strip { display: flex; align-items: center; gap: .8rem; background: #fff; border-radius: 16px; padding: .6rem 1rem; margin-bottom: .7rem; text-decoration: none; color: var(--ink); } .fam-strip > svg:first-child { color: #c65b1e; } .fam-strip span { flex: 1; min-width: 0; } .fam-strip small { display: block; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam-strip svg { flex: none; }
+.main:has(.family-page) { background: #edf2f7; min-height: 100dvh; }
+.notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: .9rem; margin-bottom: 1.2rem; } .note { position: relative; border-radius: 4px 4px 18px 4px; padding: 1rem 2.2rem .7rem 1rem; min-height: 120px; box-shadow: 0 6px 14px -8px rgba(22, 50, 78, .5); display: flex; flex-direction: column; animation: land .3s; } .note:nth-child(even) { transform: rotate(.7deg); } .note:nth-child(3n) { transform: rotate(-.8deg); }
+.note p { font-weight: 600; font-size: 1.04rem; white-space: pre-wrap; overflow-wrap: anywhere; } .note small { margin-top: auto; padding-top: .5rem; color: #4b5466; } .note .icon-btn { position: absolute; right: 2px; top: 2px; } .note.add { background: #fff; padding: .7rem; gap: .5rem; transform: none; }
+.fam-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 1rem; align-items: start; } .fam-cols .card { border: 0; }
+.meal { display: grid; grid-template-columns: 70px 1fr; align-items: center; min-height: 50px; } .meal.now b { color: #c65b1e; } .meal small { color: var(--ink-2); font-weight: 600; } .meal input { border-color: transparent; background: var(--line-2); min-height: 42px; }
+.staff { min-height: 100dvh; background: #edf2f7; padding-bottom: 1rem; } .staff.in { display: grid; place-items: center; } .staff.in .welcome-card { margin: 0; } .staff > header { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: 1rem clamp(1rem, 4vw, 3rem); } .staff > header img { border-radius: 9px; }
+.staff-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; padding: 0 clamp(1rem, 4vw, 3rem); } .staff-nums div { background: #fff; border-radius: 18px; padding: 1.2rem; } .staff-nums b { font-size: 2.6rem; line-height: 1; display: block; }
+.staff-list { background: #fff; border-radius: 18px; margin: 0 clamp(1rem, 4vw, 3rem); padding: 1rem; overflow-x: auto; } .staff-list table { width: 100%; border-collapse: collapse; margin-top: .6rem; } .staff-list th, .staff-list td { text-align: left; padding: .1rem .6rem .1rem 0; border-bottom: 1px solid var(--line-2); font-size: .92rem; }
+.report-table th:nth-child(n+3), .report-table td:nth-child(n+3) { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .wstar, .note, .sync-pill i { animation: none !important; } }
+.welcome-card.alone { margin: 12vh auto 2rem; }
+@media (min-width: 821px) { .welcome-art { min-height: 520px; } .welcome-art > svg { height: 230px; } .welcome-art > .wstar { bottom: 204px; } .welcome-card { margin-top: -7rem; } }
+@media (max-width: 820px) { .welcome-art > svg { height: 200px; } .welcome-art > .wstar { width: 26px; height: 26px; bottom: 172px; left: calc(84% - 13px); } }

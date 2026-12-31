@@ -1,15 +1,26 @@
 import { useState } from 'react'
 import { Avatar } from '../avatars.jsx'
-import { DAY_NAMES, LESSON_COINS, choresFor, coinBalance, dayProgress, fmt, redeem, today, toggleChore, uid, undo, update, useStore } from '../store.js'
+import { DAY_NAMES, LESSON_COINS, choresFor, coinBalance, dayProgress, fmt, setPending, redeem, today, toggleChore, uid, undo, update, useStore } from '../store.js'
+import { useKidMode } from '../kidmode.js'
 import { Check, DayPicker, Field, Icon, Modal, toast } from '../ui.jsx'
 
 export const Coins = ({ n }) => <span className="coins"><i aria-hidden="true" />{n}<span className="sr"> coins</span></span>
 
-export function ChoreRow({ c, date }) {
+export function ChoreRow({ c, date, kidId }) {
+  const s = useStore()
+  const child = useKidMode().on
+  const wait = !!s.pending[`${date}|chore:${c.id}`]
+  function flip() {
+    if (date > today()) return toast('Chores can be checked off on the day')
+    if (child && c.done && !wait && s.family.approve) return toast('A grown up already said OK to this one')
+    toggleChore(c.id, date)
+    if (child && s.family.approve && !c.done) setPending(date, { tid: `chore:${c.id}`, kidId, subject: c.title, title: '', coins: c.coins }, true)
+    else if (c.done && wait) setPending(date, { tid: `chore:${c.id}` }, false)
+  }
   return (
     <div className={`chore ${c.done ? 'done' : ''}`}>
-      <Check checked={c.done} onChange={() => (date > today() ? toast('Chores can be checked off on the day') : toggleChore(c.id, date))} label={c.title} />
-      <span>{c.title}{c.once && c.once < date && !c.done ? <small>From {fmt(c.once, { weekday: 'long' })}</small> : null}</span>
+      <Check checked={c.done} onChange={flip} label={c.title} />
+      <span>{c.title}{wait && <small>Waiting for an OK</small>}{c.once && c.once < date && !c.done ? <small>From {fmt(c.once, { weekday: 'long' })}</small> : null}</span>
       <Coins n={c.coins} />
     </div>
   )
@@ -115,6 +126,7 @@ const howOften = (c) => (c.once ? fmt(c.once, { month: 'short', day: 'numeric' }
 
 export default function Rewards() {
   const s = useStore()
+  const kidm = useKidMode()
   const [chore, setChore] = useState(null)
   const [reward, setReward] = useState(null)
   if (!s.kids.length) return (<div className="page"><div className="empty"><h2>Add a child to get started</h2><a className="btn primary" href="#more">Open More</a></div></div>)
@@ -126,18 +138,18 @@ export default function Rewards() {
     <div className="page rewards">
       <Climb s={s} />
       <div className="reward-kids">
-        {s.kids.map((kid) => {
+        {s.kids.filter((k) => !kidm.kidId || k.id === kidm.kidId).map((kid) => {
           const have = coinBalance(s, kid.id)
           const list = choresFor(s, kid.id, today())
           const lately = s.spends.filter((x) => x.kidId === kid.id).slice(-3).reverse()
           return (
             <section key={kid.id} className="card" data-kid={kid.id}>
               <header className="reward-head"><Avatar id={kid.avatar} size={44} /><h2>{kid.nick}</h2><Coins n={have} /></header>
-              {list.map((c) => <ChoreRow key={c.id} c={c} date={today()} />)}
+              {list.map((c) => <ChoreRow key={c.id} c={c} date={today()} kidId={kid.id} />)}
               {s.rewards.map((r) => (
                 <div key={r.id} className="goal">
                   <span><b>{r.title}</b><progress value={Math.max(0, Math.min(have, r.cost))} max={r.cost} aria-label={`${have} of ${r.cost} coins`} /></span>
-                  <button className={`btn small ${have >= r.cost ? 'primary' : ''}`} disabled={have < r.cost} onClick={() => use(kid, r)}>{have >= r.cost ? `Use ${r.cost}` : `${r.cost - have} to go`}</button>
+                  <button className={`btn small ${have >= r.cost ? 'primary' : ''}`} disabled={have < r.cost} onClick={() => (kidm.on ? toast('You have enough. Ask a grown up to cash it in') : use(kid, r))}>{have >= r.cost ? `Use ${r.cost}` : `${r.cost - have} to go`}</button>
                 </div>
               ))}
               {!list.length && !s.rewards.length && <p className="hint">Finished lessons earn coins. Add a chore or a reward below</p>}
@@ -146,7 +158,7 @@ export default function Rewards() {
           )
         })}
       </div>
-      <div className="reward-kids">
+      {!kidm.on && <div className="reward-kids">
         <section className="card">
           <h2>Rewards to work toward</h2>
           <ul className="rec-list">{s.rewards.map((r) => <li key={r.id}><span><strong>{r.title}</strong><span>{r.cost} coins</span></span><button className="btn small" onClick={() => setReward(r)}>Edit</button></li>)}</ul>
@@ -158,7 +170,7 @@ export default function Rewards() {
           <ul className="rec-list">{s.chores.filter((c) => !c.once || !Object.keys(s.choreLog).some((k) => k.startsWith(c.id + '|'))).map((c) => <li key={c.id}><span><strong>{c.title}</strong><span>{(c.turns || []).length > 1 && !c.once ? `Turns: ${c.turns.map(nick).filter(Boolean).join(', ')}` : nick(c.kidId)}, {howOften(c)}</span></span><button className="btn small" onClick={() => setChore(c)}>Edit</button></li>)}</ul>
           <button className="btn ghost" onClick={() => setChore('new')}><Icon name="plus" size={18} /> Add a chore</button>
         </section>
-      </div>
+      </div>}
       {chore && <ChoreModal chore={chore === 'new' ? null : chore} kids={s.kids} onClose={() => setChore(null)} />}
       {reward && <RewardModal reward={reward === 'new' ? null : reward} onClose={() => setReward(null)} />}
     </div>

@@ -1,0 +1,53 @@
+name: Deploy the app
+# Publishes the standalone app with accounts and sync (server/) to Cloudflare. Started by hand, so
+# merging never puts it live by accident. See server/README.md for the secrets it needs.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_KEY: ${{ secrets.APP_ADMIN_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+      VITE_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+      VITE_LESSON_API: ${{ vars.APP_LESSON_API }}
+    steps:
+      - name: Check that everything is set
+        run: |
+          for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ADMIN_KEY VITE_SUPPORT_EMAIL; do
+            if [ -z "${!n}" ]; then echo "::error::$n is missing. See server/README.md"; bad=1; fi
+          done
+          if [ -n "$ADMIN_KEY" ] && [ ${#ADMIN_KEY} -lt 16 ]; then echo "::error::APP_ADMIN_KEY needs 16 characters or more"; bad=1; fi
+          exit ${bad:-0}
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:app
+      - name: Publish
+        working-directory: server
+        run: npx --yes wrangler@4 deploy | tee deploy.log
+      - name: Give the server its keys
+        working-directory: server
+        run: |
+          printf '%s' "$ADMIN_KEY" | npx --yes wrangler@4 secret put ADMIN_KEY
+          if [ -n "$RESEND_API_KEY" ] && [ -n "$EMAIL_FROM" ]; then
+            printf '%s' "$RESEND_API_KEY" | npx --yes wrangler@4 secret put RESEND_API_KEY
+            printf '%s' "$EMAIL_FROM" | npx --yes wrangler@4 secret put EMAIL_FROM
+          fi
+      - name: Is it up
+        working-directory: server
+        run: |
+          URL=$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          sleep 5; curl -fsS "$URL/api/health"
+          echo "::notice::The app is live at $URL"

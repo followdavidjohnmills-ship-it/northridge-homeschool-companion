@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Avatar } from '../avatars.jsx'
 import { BookJacket, CoverPicker, LOOKS, lookOf } from '../covers.jsx'
-import { bookFinish, finishBook, fmt, readKey, tintOf, today, toggleRead, uid, undo, update, useStore } from '../store.js'
+import { bookFinish, finishBook, fmt, lessonCoins, readKey, setPending, tintOf, today, toggleRead, uid, undo, update, useStore } from '../store.js'
+import { useKidMode } from '../kidmode.js'
 import { DayPicker, Field, Icon, Modal, toast } from '../ui.jsx'
 
 function BookModal({ book, kids, onClose }) {
@@ -47,12 +48,13 @@ function BookModal({ book, kids, onClose }) {
 
 export default function Books() {
   const s = useStore()
+  const kidm = useKidMode()
   const [edit, setEdit] = useState(null)
   if (!s.kids.length) return (<div className="page"><div className="empty"><h2>Add a child to get started</h2><a className="btn primary" href="#more">Open More</a></div></div>)
   return (
     <div className="page books">
-      <header className="page-head"><h1>Bookshelf</h1><button className="btn primary" onClick={() => setEdit({})}><Icon name="plus" size={18} /> Add a book</button></header>
-      {s.kids.map((k) => {
+      <header className="page-head"><h1>Bookshelf</h1>{!kidm.on && <button className="btn primary" onClick={() => setEdit({})}><Icon name="plus" size={18} /> Add a book</button>}</header>
+      {s.kids.filter((k) => !kidm.kidId || k.id === kidm.kidId).map((k) => {
         const now = s.shelf.filter((b) => b.kidId === k.id && !b.doneOn)
         const done = s.books.filter((b) => b.kidId === k.id).sort((a, b) => (a.date < b.date ? 1 : -1))
         const t = tintOf(s, k)
@@ -65,18 +67,18 @@ export default function Books() {
                 const read = !!s.readLog[readKey(b.id, today())]
                 return (
                   <article key={b.id} className="lib-book">
-                    <button className="lib-cover" onClick={() => setEdit(b)} aria-label={`Edit ${b.title}`}><BookJacket book={b} /></button>
+                    <button className="lib-cover" disabled={kidm.on} onClick={() => setEdit(b)} aria-label={`Edit ${b.title}`}><BookJacket book={b} /></button>
                     <div>
                       <strong>{b.title}</strong>
                       <progress value={b.at} max={b.total} aria-label={`${b.at} of ${b.total} ${b.unit}`} />
                       <span>{b.at} of {b.total} {b.unit}</span>
                       {end && <span>Done by {fmt(end, { month: 'short', day: 'numeric' })}</span>}
-                      <button className={`btn small ${read ? '' : 'primary'}`} aria-pressed={read} onClick={() => { const last = !read && b.at + b.per >= b.total; toggleRead(b.id, today()); if (last) toast(`${k.nick} finished ${b.title}`) }}>{read ? 'Read today' : `Read ${Math.min(b.per, b.total - b.at)} ${b.unit === 'chapters' && b.per === 1 ? 'chapter' : b.unit}`}</button>
+                      <button className={`btn small ${read ? '' : 'primary'}`} aria-pressed={read} onClick={() => { const last = !read && b.at + b.per >= b.total; const key = `${today()}|read:${b.id}`, wait = !!s.pending[key]; if (kidm.on && s.family.approve && read && !wait) return toast('A grown up already said OK to this one'); toggleRead(b.id, today()); if (kidm.on && s.family.approve && !read) setPending(today(), { tid: `read:${b.id}`, kidId: k.id, subject: b.title, title: '', coins: lessonCoins(s) }, true); else if (read && wait) setPending(today(), { tid: `read:${b.id}` }, false); if (last) toast(`${k.nick} finished ${b.title}`) }}>{read ? 'Read today' : `Read ${Math.min(b.per, b.total - b.at)} ${b.unit === 'chapters' && b.per === 1 ? 'chapter' : b.unit}`}</button>
                     </div>
                   </article>
                 )
               })}
-              <button className="lib-add" onClick={() => setEdit({ kidId: k.id })}><Icon name="plus" />{now.length ? 'Another book' : `Start a book with ${k.nick}`}</button>
+              {!kidm.on && <button className="lib-add" onClick={() => setEdit({ kidId: k.id })}><Icon name="plus" />{now.length ? 'Another book' : `Start a book with ${k.nick}`}</button>}
             </div>
             <div className="shelf" aria-label={`Books ${k.nick} finished`}>
               {done.slice(0, 40).map((b, i) => { const src = s.shelf.find((x) => `shelf-${x.id}` === b.id); const [bg, fg] = lookOf(src || b); return <span key={b.id} className="spine" style={{ background: bg, color: fg, height: 84 + ((b.title.length * 7 + i * 5) % 34), width: 26 + (b.title.length % 3) * 5 }} title={`${b.title}, ${fmt(b.date, { month: 'short', day: 'numeric' })}`}><b>{b.title}</b></span> })}

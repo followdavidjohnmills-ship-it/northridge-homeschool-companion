@@ -1,7 +1,6 @@
 // Static content: rhythms, common curricula, subject suggestions, practice sheet content.
 // Everything here is plain data so it is easy to edit without touching the app logic.
 
-export const APP_NAME = 'Northridge Homeschool Companion'
 
 // Optional, quiet links shown at the bottom of More. Edit or empty this list freely.
 export const NORTHRIDGE_LINKS = [

@@ -45,6 +45,10 @@ export function blankState() {
     spends: [], // { id, kidId, title, cost, date }
     shelf: [], // books being read, with a plan
     readLog: {}, // 'bookId|date' -> { kidId, n, from, coins }
+    notes: [], // family board: { id, text, look, on }
+    meals: {}, // date -> { dinner }
+    grocery: [], // { id, t, done }
+    pending: {}, // 'date|card' -> { kidId, title, coins }: finished by a child, waiting for a parent
     timers: {}, // 'date|card' -> { on, at, spent seconds }
     results: [], // a child's finished made lesson: { id, lessonId, kidId, date, right, total, answers }
   }
@@ -74,6 +78,10 @@ export function update(fn, { undoable = false } = {}) {
   listeners.forEach((l) => l())
 }
 export function undo() { if (!undoSnap) return; state = undoSnap; undoSnap = null; save(); listeners.forEach((l) => l()) }
+// Changes that came from another device. They also go into the undo copy, so Undo never throws away
+// something another person just did.
+export function applyRemote(next, patch) { state = next; if (undoSnap) undoSnap = patch(undoSnap); save(); listeners.forEach((l) => l()) }
+export function onChange(l) { listeners.add(l); return () => listeners.delete(l) }
 export function replaceState(next) { state = { ...blankState(), ...next }; save(); listeners.forEach((l) => l()) }
 
 // ---------- calendar ----------
@@ -93,6 +101,8 @@ export function lessonTitle(sub, idx) {
 const lessonLimit = (sub) => (sub.plan?.type === 'list' ? sub.plan.list.length : sub.plan?.type === 'numbered' && sub.plan.total ? Math.max(0, sub.plan.total - (sub.plan.start || 1) + 1) : Infinity)
 
 // Lay a subject's remaining lessons onto its days, from a date to the end of the school year.
+// The same lesson gets the same id on every device, so two devices laying out a week agree.
+function itemId(s, subId, n) { const id = `${subId}.${n}`; return s.items.some((it) => it.id === id) ? uid() : id }
 export function scheduleSubject(s, sub, from) {
   s.items = s.items.filter((it) => !(it.subjectId === sub.id && !it.done && it.date >= from))
   if (sub.mode === 'loop') { s.items = s.items.filter((it) => it.subjectId !== sub.id || it.done); return }
@@ -103,7 +113,7 @@ export function scheduleSubject(s, sub, from) {
   const end = s.family.yearEnd
   const taken = new Set(s.items.filter((it) => it.subjectId === sub.id && it.done).map((it) => it.date)) // a day whose lesson is done does not get a second one
   for (let guard = 0; guard < 400 && d <= end && idx < limit; guard++) {
-    if (!taken.has(d)) { s.items.push({ id: uid(), kidId: sub.kidId, subjectId: sub.id, n: idx, date: d, done: false, doneOn: null }); idx++ }
+    if (!taken.has(d)) { s.items.push({ id: itemId(s, sub.id, idx), kidId: sub.kidId, subjectId: sub.id, n: idx, date: d, done: false, doneOn: null }); idx++ }
     d = nextSlot(s, sub, d)
   }
 }
@@ -436,7 +446,7 @@ export function toggleChore(id, date) {
 export function coinBalance(s, kidId) {
   const mine = (list) => list.filter((x) => x.kidId === kidId)
   const sum = (list, k = 'coins') => list.reduce((n, x) => n + (Number(x[k]) || 0), 0)
-  return sum(mine(s.items.filter((it) => it.done))) + sum(mine(s.loopLog)) + sum(mine(Object.values(s.choreLog))) + sum(mine(Object.values(s.readLog))) - sum(mine(s.spends), 'cost')
+  return sum(mine(s.items.filter((it) => it.done))) + sum(mine(s.loopLog)) + sum(mine(Object.values(s.choreLog))) + sum(mine(Object.values(s.readLog))) - sum(mine(s.spends), 'cost') - sum(mine(Object.values(s.pending)))
 }
 export function redeem(kidId, rewardId) {
   let ok = false
@@ -500,10 +510,10 @@ export function boardFor(s, kidId, date, extra = 0) {
     const late = s.items.filter((it) => it.kidId === kidId && it.date < date && (!it.done || it.doneOn === date))
     late.forEach((it) => { const l = itemLabel(s, it); const sub = s.subjects.find((x) => x.id === it.subjectId); out.push({ type: 'lesson', kind: 'item', id: it.id, tid: it.id, itemId: it.id, subjectId: it.subjectId, lessonId: it.lessonId || null, subject: l.subject, title: l.title, color: l.color, done: !!it.done, late: it.date, mins: it.mins || sub?.minutes || DEFAULT_MIN, part: null, coins: lessonCoins(s) }) })
   }
-  out.forEach((e) => { const sub = s.subjects.find((x) => x.id === e.subjectId); const it = e.itemId && s.items.find((x) => x.id === e.itemId); e.cover = sub?.cover || null; e.curriculum = sub?.curriculum || ''; e.steps = it?.steps || []; e.note = it?.note || '' })
+  out.forEach((e) => { const sub = s.subjects.find((x) => x.id === e.subjectId); const it = e.itemId && s.items.find((x) => x.id === e.itemId); e.cover = sub?.cover || null; e.curriculum = sub?.curriculum || ''; e.steps = it?.steps || []; e.score = it?.score ?? null; e.note = it?.note || '' })
   readsFor(s, kidId, date).forEach((b) => { const from = b.log ? b.log.from : b.at; const n = b.log ? b.log.n : Math.min(b.per, b.total - b.at); out.push({ type: 'read', id: `read:${b.id}`, tid: `read:${b.id}`, book: b, subject: b.title, title: b.unit === 'chapters' ? (n === 1 ? `Chapter ${from + 1}` : `Chapters ${from + 1} to ${from + n}`) : `Pages ${from + 1} to ${from + n}`, done: !!b.log, mins: 20, part: null, coins: lessonCoins(s), steps: [] }) })
   choresFor(s, kidId, date).forEach((c) => out.push({ type: 'chore', id: `chore:${c.id}`, tid: `chore:${c.id}`, chore: c, subject: c.title, title: '', done: c.done, late: c.once && c.once < date && !c.done ? c.once : null, mins: 0, part: c.part || null, coins: c.coins, steps: [], next: (c.turns || []).length > 1 && !c.once ? choreKid(s, c, date, 1) : null }))
-  return out.map((e) => { const t = s.timers[timerKey(date, e.tid)]; return { ...e, kidId, timer: t || null, status: e.done ? 'done' : t?.on ? 'doing' : 'todo' } })
+  return out.map((e) => { const t = s.timers[timerKey(date, e.tid)]; return { ...e, kidId, pending: !!s.pending[timerKey(date, e.tid)], timer: t || null, status: e.done ? 'done' : t?.on ? 'doing' : 'todo' } })
 }
 export const timerSecs = (t, now = Date.now()) => (t ? Math.max(0, Math.round((t.spent || 0) + (t.at ? (now - t.at) / 1000 : 0))) : 0)
 // action: start, pause, clear (back to do) or stop (finished). Time already spent is kept.
@@ -517,6 +527,38 @@ export function setTimer(date, tid, action) {
     const old = addDays(today(), -30)
     Object.keys(s.timers).forEach((k) => k.slice(0, 10) < old && delete s.timers[k])
   })
+}
+// Check one card on or off, whatever kind it is.
+export function flipCard(e, date) {
+  if (e.type === 'chore') toggleChore(e.chore.id, date)
+  else if (e.type === 'read') toggleRead(e.book.id, date)
+  else if (e.kind === 'loop') completeLoop(e.kidId, e.subjectId)
+  else if (e.kind === 'loopdone') undoLoop(e.logId)
+  else toggleItem(e.itemId)
+}
+// ---------- a parent's OK ----------
+// With approvals on, coins from a child's own check-off wait until a parent says yes.
+export function setPending(date, e, on) {
+  update((s) => { const key = timerKey(date, e.tid); if (on) s.pending[key] = { kidId: e.kidId, title: [e.subject, e.title].filter(Boolean).join(', '), coins: e.coins }; else delete s.pending[key] })
+}
+export function approve(keys) { update((s) => keys.forEach((k) => delete s.pending[k])) }
+export function sendBack(key) {
+  const p = state.pending[key]
+  if (!p) return
+  const date = key.slice(0, 10), tid = key.slice(11)
+  const e = boardFor(state, p.kidId, date).find((x) => x.tid === tid && x.done)
+  if (e) flipCard(e, date)
+  approve([key])
+}
+export function saveScore(itemId, score) { update((s) => { const it = s.items.find((x) => x.id === itemId); if (it) it.score = score }) }
+export const LETTERS = [[90, 'A'], [80, 'B'], [70, 'C'], [60, 'D'], [0, 'F']]
+export const letterFor = (n) => LETTERS.find(([min]) => n >= min)[1]
+// One line per subject: lessons finished and the average of the scores a parent entered.
+export function gradesFor(s, kidId, from, to) {
+  const rows = {}
+  completedLog(s, kidId, from, to).forEach((e) => { (rows[e.subject] ||= { subject: e.subject, curriculum: e.curriculum, lessons: 0, scores: [] }).lessons++ })
+  s.items.filter((it) => it.kidId === kidId && it.done && Number.isFinite(it.score) && (it.doneOn || it.date) >= from && (it.doneOn || it.date) <= to).forEach((it) => rows[itemLabel(s, it).subject]?.scores.push(it.score))
+  return Object.values(rows).map((r) => ({ ...r, avg: r.scores.length ? Math.round(r.scores.reduce((a, b) => a + b, 0) / r.scores.length) : null })).sort((a, b) => a.subject.localeCompare(b.subject))
 }
 export function saveSteps(itemId, steps, note) {
   update((s) => { const it = s.items.find((x) => x.id === itemId); if (it) { it.steps = steps; it.note = note } })

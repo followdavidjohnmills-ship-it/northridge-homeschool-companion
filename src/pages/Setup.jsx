@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { GRADES, RHYTHMS, SUBJECT_IDEAS, gradeLabel } from '../data.js'
 import { AVATARS, AVATAR_NAMES, Avatar } from '../avatars.jsx'
 import { TINTS, addSubject, rebuildAll, today, uid, update } from '../store.js'
+import { BRAND } from '../brand.js'
+import { useAccount } from '../sync.js'
 import { sampleFamily } from '../sample.js'
 import { replaceState } from '../store.js'
 import { CurriculumList, LessonPlanFields } from '../SubjectEditor.jsx'
@@ -38,6 +40,7 @@ export function KidFields({ kid, onChange }) {
 }
 
 export default function Setup() {
+  const { me } = useAccount()
   const [step, setStep] = useState(0)
   const [rhythm, setRhythm] = useState('structured')
   const [coopDay, setCoopDay] = useState(3)
@@ -84,10 +87,10 @@ export default function Setup() {
     <div className="setup">
       <header className="marble">
         <div className="label-plate">
-          <p className="plate-kicker">Northridge</p>
+          {BRAND.cards && <p className="plate-kicker">Northridge</p>}
           <h1>Homeschool Companion</h1>
           <p>Works with any curriculum and any style of homeschool</p>
-          <button className="btn small" onClick={() => { replaceState(sampleFamily()); location.hash = 'today' }}>Look around with a sample family</button>
+          {!me && <button className="btn small" onClick={() => { replaceState(sampleFamily()); location.hash = 'today' }}>Look around with a sample family</button>}
         </div>
       </header>
       <div className="setup-body">

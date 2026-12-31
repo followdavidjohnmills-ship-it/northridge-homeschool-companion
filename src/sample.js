@@ -36,6 +36,10 @@ export function sampleFamily() {
   ]
   const old = [['k1', 'The Jungle Book'], ['k1', 'Robin Hood'], ['k1', 'Swiss Family Robinson'], ['k1', 'Black Beauty'], ['k2', 'Heidi'], ['k2', 'A Little Princess'], ['k2', 'Pinocchio'], ['k3', 'The Three Bears'], ['k3', 'Jack and the Beanstalk'], ['k3', 'Benjamin Bunny'], ['k3', 'The Little Red Hen']]
   s.books = old.map(([kidId, title], i) => ({ id: `o${i}`, kidId, title, author: '', amount: '', date: addDays(T, -30 - i * 5) }))
+  s.notes = [{ id: 'n1', text: 'Dentist at 2, bring the library books', look: 0, on: T }, { id: 'n2', text: 'Grandma visits Saturday', look: 2, on: addDays(T, -1) }]
+  ;['Tacos', 'Chicken soup', 'Homemade pizza', 'Spaghetti', 'Breakfast for dinner'].forEach((x, i) => { s.meals[addDays(T, i)] = { dinner: x } })
+  s.grocery = ['Tortillas', 'Milk', 'Glue sticks', 'Apples'].map((t, i) => ({ id: `g${i}`, t, done: i === 1 }))
+  s.items.forEach((it, i) => { if (it.done && i % 4 === 0) it.score = 82 + ((i * 7) % 17) })
   let fri = T; while (dow(fri) !== 5) fri = addDays(fri, 1)
   s.trips = [{ id: 't1', place: 'Science museum', notes: '', date: addDays(fri, 7), kids: ['k1', 'k2', 'k3'] }]
   if (isSchoolDay(s, T)) {

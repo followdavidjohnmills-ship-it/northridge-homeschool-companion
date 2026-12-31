@@ -1,4 +1,6 @@
 import { update } from './store.js'
+import { BRAND } from './brand.js'
+import { kidMode } from './kidmode.js'
 import { Icon, toast } from './ui.jsx'
 
 // Northridge suggestions: the app is free, so a few quiet cards point parents to Northridge.
@@ -32,7 +34,7 @@ export function adLink(kind, spot) {
 }
 
 export function NorthridgeAd({ s, kind, spot }) {
-  if (!s.family.showLinks) return null
+  if (!BRAND.cards || !s.family.showLinks || kidMode().on) return null
   const ad = ADS[kind]
   return (
     <aside className="nr-ad" style={{ '--ad': ad.color }} aria-label="From Northridge" data-ad={kind} data-spot={spot}>
