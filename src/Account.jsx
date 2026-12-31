@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BRAND, SUPPORT } from './brand.js'
+import { BRAND, SUPPORT, TESTING } from './brand.js'
 import { sampleFamily } from './sample.js'
 import { getState, replaceState, useStore } from './store.js'
 import { api, deleteAccount, hasLocalFamily, joinWith, resetWith, signIn, signOut, signUp, stretch, unsaved, useAccount, withPassword } from './sync.js'
@@ -111,6 +111,7 @@ export function Welcome({ start, preset, onSkip, onIn }) {
         <p>Lessons, chores, books and rewards for every child, with any curriculum</p>
       </div>
       <div className="welcome-card">
+        {TESTING && <p className="note-box"><b>Test version</b> Please use made up details. Anything here may be erased</p>}
         {mode ? <AuthForms mode={mode} setMode={setMode} preset={preset} onIn={onIn} /> : <>
           <button className="btn primary block" onClick={() => setMode('signup')}>Make a family account</button>
           <button className="btn block" onClick={() => setMode('login')}>Sign in</button>

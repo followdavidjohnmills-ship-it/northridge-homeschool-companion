@@ -19,6 +19,11 @@ Either add these to the repository (Settings, Secrets and variables, Actions) an
 Or from a computer signed in to Cloudflare: `VITE_SUPPORT_EMAIL=you@example.com npm run deploy`, then
 `cd server && npx wrangler secret put ADMIN_KEY`.
 
+## A test copy
+
+Add `VITE_TESTING=1` to the build. The first screen says it is a test version and search engines are
+told to stay out. The support email can be a placeholder.
+
 ## How it works
 
 - **Password.** Stretched in the browser (PBKDF2, 600,000 rounds). The server stores a salted hash of the result and never sees the password. Eight wrong tries lock the account for 15 minutes.
