@@ -7,3 +7,6 @@ public/ocr
 worker/.dev.vars
 .wrangler
 worker/.wrangler
+dist-app
+server/.wrangler
+server/.dev.vars

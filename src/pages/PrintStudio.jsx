@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { COPYWORK, GRADES, WRITING_PROMPTS, gradeLabel, gradeNum } from '../data.js'
 import { addDays, fmt, today, useStore, weekStart } from '../store.js'
 import { MATH_TOPICS, bandFor } from '../print/practice.js'
-import { ClipboardSheet, CopyworkSheet, FieldTripSheet, FridgeSheet, MathSheet, PromptSheet, ReadingLogSheet, SummarySheet } from '../print/Sheets.jsx'
+import { ClipboardSheet, CopyworkSheet, FieldTripSheet, FridgeSheet, MathSheet, PromptSheet, ReadingLogSheet, ReportSheet, SummarySheet } from '../print/Sheets.jsx'
 import { LessonSheet } from '../print/LessonSheet.jsx'
+import { OWN } from '../brand.js'
+import { connected } from '../lessons/api.js'
 import { Field, Icon } from '../ui.jsx'
 
 const SHEETS = [
@@ -12,9 +14,10 @@ const SHEETS = [
   { id: 'reading', name: 'Reading Log', blurb: 'Books read so far, plus blank rows to keep going by hand', art: 'rows' },
   { id: 'trips', name: 'Field Trip Log', blurb: 'Where you went and what you learned', art: 'rows' },
   { id: 'summary', name: 'Attendance and Portfolio Summary', blurb: 'Attendance totals, activity log, reading list and work samples for an annual evaluation', art: 'report' },
+  { id: 'report', name: 'Report Card', blurb: 'Lessons finished, average score and a letter grade for each subject', art: 'report' },
   { id: 'practice', name: 'Practice Sheet', blurb: 'Math drills, copywork or a writing prompt, matched to grade', art: 'math' },
   { id: 'lesson', name: 'Made Lesson', blurb: 'A lesson from Make a Lesson, with room to work and a separate answer key', art: 'lesson' },
-]
+].filter((x) => x.id !== 'lesson' || !OWN || connected())
 
 // Make a Lesson opens its lesson straight in Print Studio.
 let wantLesson = null
@@ -100,6 +103,10 @@ export default function PrintStudio() {
             <label className="switch-row"><input type="checkbox" checked={o.showCalendar} onChange={(e) => set({ showCalendar: e.target.checked })} /> Attendance calendar</label>
             <label className="switch-row"><input type="checkbox" checked={o.showLog} onChange={(e) => set({ showLog: e.target.checked })} /> Daily activity log</label>
             <label className="switch-row"><input type="checkbox" checked={o.showSamples} onChange={(e) => set({ showSamples: e.target.checked })} /> Work sample photos</label></>)}
+          {sheet === 'report' && (<><KidSelect />
+            <Field label="From"><input type="date" value={o.from} onChange={(e) => set({ from: e.target.value || s.family.yearStart })} /></Field>
+            <Field label="To"><input type="date" value={o.to} onChange={(e) => set({ to: e.target.value || today() })} /></Field>
+            <p className="hint">Scores come from the Score box on each lesson card</p></>)}
           {sheet === 'lesson' && (<>
             {s.lessons.length === 0 ? <p className="hint">Make a lesson under Lessons first</p> : <Field label="Lesson"><select value={o.lessonId} onChange={(e) => set({ lessonId: e.target.value })}>{s.lessons.map((l) => <option key={l.id} value={l.id}>{l.lesson.title}{l.status === 'draft' ? ' (not approved yet)' : ''}</option>)}</select></Field>}
             <label className="switch-row"><input type="checkbox" checked={o.lessonName} onChange={(e) => set({ lessonName: e.target.checked })} /> Put the nickname on the page</label>
@@ -134,6 +141,7 @@ export default function PrintStudio() {
           {sheet === 'reading' && kids.map((k) => <ReadingLogSheet key={k.id} s={s} kid={k} blank={o.blank} />)}
           {sheet === 'trips' && <FieldTripSheet s={s} blank={o.blank} />}
           {sheet === 'summary' && kids.map((k) => <SummarySheet key={k.id} s={s} kid={k} from={o.from} to={o.to} showLog={o.showLog} showSamples={o.showSamples} showCalendar={o.showCalendar} />)}
+          {sheet === 'report' && kids.map((k) => <ReportSheet key={k.id} s={s} kid={k} from={o.from} to={o.to} />)}
           {sheet === 'lesson' && (() => { const rec = s.lessons.find((l) => l.id === o.lessonId); const k = rec && s.kids.find((x) => x.id === rec.kidId); return rec ? <LessonSheet rec={rec} name={o.lessonName ? k?.nick || '' : ''} grade={rec.grade || k?.grade} answerKey={o.lessonKey} /> : null })()}
           {sheet === 'practice' && o.ptype === 'math' && <MathSheet topic={o.topic} grade={g} count={o.count} seed={o.seed} name={practiceName} answerKey={o.answerKey} />}
           {sheet === 'practice' && o.ptype === 'copy' && <CopyworkSheet text={copyText} grade={g} cursive={o.cursive} name={practiceName} repeats={o.repeats} />}

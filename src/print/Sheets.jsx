@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Avatar } from '../avatars.jsx'
+import { BRAND } from '../brand.js'
 import { gradeLabel } from '../data.js'
 import { photoURL } from '../photos.js'
-import { addDays, attKey, attendanceDays, attendanceHours, completedLog, dow, fmt, isHoliday, itemLabel, itemsFor, lessonTitle, loopToday, parseDate, ymd } from '../store.js'
+import { addDays, attKey, attendanceDays, attendanceHours, completedLog, dow, fmt, gradesFor, isHoliday, itemLabel, itemsFor, lessonTitle, letterFor, loopToday, parseDate, ymd } from '../store.js'
 import { mathProblems } from './practice.js'
 
 const short = (d) => fmt(d, { month: 'short', day: 'numeric' })
 const longDate = (d) => fmt(d, { month: 'long', day: 'numeric', year: 'numeric' })
-function Foot({ children }) { return <footer className="sheet-foot">{children || 'Northridge Homeschool Companion'}</footer> }
+function Foot({ children }) { return <footer className="sheet-foot">{children || BRAND.name}</footer> }
 
 // ---------- 1. Child's daily clipboard checklist ----------
 export function ClipboardSheet({ s, kid, date, extras = 3 }) {
@@ -243,6 +244,28 @@ export function PromptSheet({ prompt, category, grade, name }) {
       {young && <div className="draw-box"><span>Draw it here</span></div>}
       <div className={`ruled ${young ? 'wide' : ''}`}>{Array.from({ length: young ? 7 : 19 }).map((_, i) => <div key={i} />)}</div>
       <Foot />
+    </article>
+  )
+}
+
+// ---------- Report card ----------
+export function ReportSheet({ s, kid, from, to }) {
+  const rows = gradesFor(s, kid.id, from, to)
+  const hours = attendanceHours(s, kid.id, from, to)
+  const books = s.books.filter((b) => b.kidId === kid.id && b.date >= from && b.date <= to).length
+  return (
+    <article className="sheet report">
+      <header className="sheet-head with-avatar"><Avatar id={kid.avatar} size={60} /><div><h1>{kid.nick}'s Report Card</h1><p>{longDate(from)} to {longDate(to)}</p></div></header>
+      <div className="sum-id"><div><strong>Student</strong><span className="write-in" /></div><div><strong>Grade</strong><span>{gradeLabel(kid.grade)}</span></div><div><strong>Taught by</strong><span className="write-in" /></div></div>
+      <div className="sum-id"><div><strong>School days</strong><span>{attendanceDays(s, kid.id, from, to).length}</span></div><div><strong>Hours</strong><span>{hours ? Math.round(hours * 10) / 10 : 'Not logged'}</span></div><div><strong>Books finished</strong><span>{books}</span></div></div>
+      <table className="log-table report-table">
+        <thead><tr><th>Subject</th><th>Curriculum</th><th>Lessons</th><th>Scored</th><th>Average</th><th>Grade</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.subject}><td><b>{r.subject}</b></td><td>{r.curriculum}</td><td>{r.lessons}</td><td>{r.scores.length || ''}</td><td>{r.avg === null ? '' : `${r.avg}%`}</td><td><b>{r.avg === null ? '' : letterFor(r.avg)}</b></td></tr>)}</tbody>
+      </table>
+      {!rows.length && <p>No finished lessons in these dates</p>}
+      <h2>Comments</h2><span className="write-line" /><span className="write-line" /><span className="write-line" />
+      <div className="sum-id" style={{ marginTop: 26 }}><div><strong>Signed</strong><span className="write-in" /></div><div><strong>Date</strong><span className="write-in" /></div></div>
+      <Foot>{BRAND.name}. A is 90 and up, B is 80, C is 70, D is 60</Foot>
     </article>
   )
 }

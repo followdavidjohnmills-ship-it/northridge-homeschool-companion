@@ -1,3 +1,4 @@
+import { BRAND } from '../brand.js'
 import { gradeLabel } from '../data.js'
 import { PracticeHead } from './Sheets.jsx'
 import { iCan } from '../lessons/LessonViews.jsx'
@@ -40,7 +41,7 @@ export function LessonSheet({ rec, name = '', grade, answerKey = true }) {
         <ol className="ls-check">{x.check.map((q, i) => <li key={i}><span>{q.question}</span><ul>{q.choices.map((c, j) => <li key={j}><i className="bubble">{LETTERS[j]}</i>{c}</li>)}</ul></li>)}</ol>
         <div className="score-line"><span>Check score <b /> out of {x.check.length}</span></div>
         <div className="ls-feel"><p><b>{iCan(x.goal)}</b></p><p>Color one:</p><div>{['I can do it', 'Almost', 'Not yet'].map((t) => <span key={t}><i />{t}</span>)}</div></div>
-        <footer className="sheet-foot">Northridge Homeschool Companion</footer>
+        <footer className="sheet-foot">{BRAND.name}</footer>
       </article>
       {answerKey && (
         <article className="sheet practice lesson-sheet">
@@ -52,7 +53,7 @@ export function LessonSheet({ rec, name = '', grade, answerKey = true }) {
           <h2>Check</h2>
           <ol className="ls-key">{x.check.map((q, i) => <li key={i}><b>{LETTERS[q.answer]}</b> {q.choices[q.answer]}{q.explain ? `. ${q.explain.replace(/\.$/, '')}` : ''}</li>)}</ol>
           {x.parentTips.length > 0 && (<><h2>Tips</h2><ul className="ls-key">{x.parentTips.map((t, i) => <li key={i}>{t}</li>)}</ul></>)}
-          <footer className="sheet-foot">Northridge Homeschool Companion</footer>
+          <footer className="sheet-foot">{BRAND.name}</footer>
         </article>
       )}
     </>

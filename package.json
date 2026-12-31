@@ -8,7 +8,10 @@
     "dev": "vite",
     "prebuild": "node scripts/copy-ocr.mjs",
     "build": "vite build",
-    "preview": "vite preview --port 4173"
+    "preview": "vite preview --port 4173",
+    "build:app": "VITE_BRAND=own npm run build -- --outDir dist-app --emptyOutDir",
+    "serve:app": "npm run build:app && cd server && npx wrangler dev",
+    "deploy": "npm run build:app && cd server && npx wrangler deploy"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

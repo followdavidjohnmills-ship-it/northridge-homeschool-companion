@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { CURRICULA } from './data.js'
+import { CoverPicker, SubjectArt } from './covers.jsx'
 import { addSubject, removeSubject, scheduleSubject, setSubjectMode, today, update, useStore } from './store.js'
 import { DayPicker, Field, Modal, toast } from './ui.jsx'
 
@@ -46,7 +47,7 @@ export function LessonPlanFields({ plan, onChange }) {
     <div className="plan-fields">
       <div className="seg" role="radiogroup" aria-label="Lessons">
         {[['open', 'No lesson list'], ['numbered', 'Numbered lessons'], ['list', 'My own list']].map(([id, label]) => (
-          <button type="button" key={id} role="radio" aria-checked={plan.type === id} className={plan.type === id ? 'on' : ''} onClick={() => onChange(id === 'numbered' ? { type: id, start: plan.start || 1, label: plan.label || 'Lesson' } : id === 'list' ? { type: id, list: plan.list || [] } : { type: id })}>{label}</button>
+          <button type="button" key={id} role="radio" aria-checked={plan.type === id} className={plan.type === id ? 'on' : ''} onClick={() => onChange(id === 'numbered' ? { type: id, start: plan.start || 1, label: plan.label || 'Lesson', total: plan.total || null } : id === 'list' ? { type: id, list: plan.list || [] } : { type: id })}>{label}</button>
         ))}
       </div>
       {plan.type === 'open' && <p className="hint">The subject shows up on its days with a checkbox. Good for reading time, practice and open ended work</p>}
@@ -54,6 +55,8 @@ export function LessonPlanFields({ plan, onChange }) {
         <div className="row">
           <Field label="Call each one"><input value={plan.label} onChange={(e) => onChange({ ...plan, label: e.target.value })} placeholder="Lesson" /></Field>
           <Field label="Start at"><input type="number" min="1" inputMode="numeric" value={plan.start} onChange={(e) => onChange({ ...plan, start: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
+          <Field label="Last one"><input type="number" min="1" inputMode="numeric" value={plan.total || ''} onChange={(e) => onChange({ ...plan, total: parseInt(e.target.value, 10) || null })} placeholder="Optional" /></Field>
+          <p className="hint">Add the last number and you get a finish date</p>
         </div>
       )}
       {plan.type === 'list' && (
@@ -79,18 +82,18 @@ export default function SubjectEditor({ subjectId, kidId, onClose }) {
   const [f, setF] = useState(() => existing ? structuredClone(existing) : { name: '', curriculum: '', mode: 'fixed', days: allowed.filter((d) => d !== s.family.coopDay), plan: { type: 'open' } })
   const [alsoAll, setAlsoAll] = useState(false)
   const set = (patch) => setF((x) => ({ ...x, ...patch }))
-  const valid = f.name.trim() && (f.mode === 'loop' || f.days.length)
+  const valid = f.name.trim() && !(f.plan.type === 'numbered' && f.plan.total && f.plan.total < f.plan.start) && (f.mode === 'loop' || f.days.length)
   function saveIt() {
     const plan = f.plan.type === 'list' ? { ...f.plan, list: f.plan.list.map((l) => l.trim()).filter(Boolean) } : f.plan
     update((d) => {
       if (existing) {
         const sub = d.subjects.find((x) => x.id === existing.id)
-        Object.assign(sub, { name: f.name.trim(), curriculum: f.curriculum.trim(), days: f.days, plan })
+        Object.assign(sub, { name: f.name.trim(), curriculum: f.curriculum.trim(), days: f.days, plan, cover: f.cover || null })
         if (sub.mode !== f.mode) setSubjectMode(d, sub, f.mode)
         else scheduleSubject(d, sub, today())
       } else {
         const targets = alsoAll ? d.kids.map((k) => k.id) : [kidId]
-        targets.forEach((id) => addSubject(d, { kidId: id, name: f.name.trim(), curriculum: f.curriculum.trim(), mode: f.mode, days: f.days, plan: structuredClone(plan) }))
+        targets.forEach((id) => addSubject(d, { kidId: id, name: f.name.trim(), curriculum: f.curriculum.trim(), mode: f.mode, days: f.days, plan: structuredClone(plan) }).cover = f.cover || null)
       }
     })
     toast(existing ? 'Subject saved and the schedule is updated' : 'Subject added')
@@ -101,6 +104,7 @@ export default function SubjectEditor({ subjectId, kidId, onClose }) {
       <CurriculumList />
       <Field label="Subject"><input autoFocus={!existing} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Math" /></Field>
       <Field label="Curriculum or book" hint="Pick a common one or type anything"><input list="curricula" value={f.curriculum} onChange={(e) => set({ curriculum: e.target.value })} placeholder="Optional" /></Field>
+      <CoverPicker value={f.cover} onChange={(cover) => set({ cover })}><SubjectArt name={f.name} /></CoverPicker>
       <span className="field-label">How it fits the week</span>
       <div className="seg" role="radiogroup" aria-label="Schedule type">
         <button type="button" role="radio" aria-checked={f.mode === 'fixed'} className={f.mode === 'fixed' ? 'on' : ''} onClick={() => set({ mode: 'fixed' })}>Set days</button>

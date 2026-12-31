@@ -23,7 +23,7 @@ const items = []
 for (const s of subjects.filter((x) => x.mode === 'fixed')) WEEK.forEach((d, i) => items.push({ id: `${s.id}-${i}`, kidId: s.kidId, subjectId: s.id, n: i, date: d, done: d < T || (d === T && (s.id === 'm1' || s.id === 'r1' || s.id === 'm2')), doneOn: null }))
 items.find((x) => x.id === 'p2-0').done = false // Bug's Monday phonics is left over
 items.push({ id: 'mk1', kidId: 'k1', lessonId: 'L1', date: T, done: false })
-const state = { v: 1, setupDone: true, family: { rhythm: 'structured', schoolDays: [1, 2, 3, 4, 5], yearStart: '2026-08-10', yearEnd: '2027-05-28', goalDays: 180, holidays: [], autoAttend: true, lifeMode: 'stack', showLinks: true, state: 'FL', dayStart: '08:30', gapMin: 10 },
+const state = { v: 1, setupDone: true, family: { rhythm: 'structured', schoolDays: [1, 2, 3, 4, 5], yearStart: '2026-08-10', yearEnd: '2027-05-28', goalDays: 180, holidays: [], autoAttend: true, view: 'day', lifeMode: 'stack', showLinks: true, state: 'FL', dayStart: '08:30', gapMin: 10 },
   kids: [{ id: 'k1', nick: 'Scout', avatar: 'g1', grade: '3' }, { id: 'k2', nick: 'Bug', avatar: 'b2', grade: '1' }],
   subjects, items, loop: { k1: { perDay: 1, order: ['a1'], next: 0, pos: {} }, k2: { perDay: 1, order: [], next: 0, pos: {} } }, loopLog: [], attendance: { 'k1|2026-12-15': { hours: 0 } }, books: [], trips: [], samples: [],
   lessons: [{ id: 'L1', kidId: 'k1', mode: 'own', status: 'approved', createdOn: T, minutes: 45, lesson: { subject: 'Science', title: 'How volcanoes erupt', grade: '3', steps: [] }, source: { label: 'Your own topic' } }], results: [] }

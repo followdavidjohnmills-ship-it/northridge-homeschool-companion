@@ -3,17 +3,23 @@ import { Avatar } from '../avatars.jsx'
 import { NORTHRIDGE_LINKS, RHYTHMS, US_STATES, gradeLabel } from '../data.js'
 import { blobToDataURL, clearPhotos, dataURLToBlob, getPhoto, putPhoto } from '../photos.js'
 import SubjectEditor from '../SubjectEditor.jsx'
-import { DAY_NAMES, attendanceDays, attKey, blankState, completedLog, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, toCSV, today, uid, undo, update, useStore } from '../store.js'
+import { DAY_NAMES, TINTS, attendanceDays, attKey, blankState, completedLog, doneCount, download, ensureLoop, fmt, getState, lessonTitle, rebuildAll, replaceState, subjectProgress, toCSV, today, uid, undo, update, useStore } from '../store.js'
+import { AccountCard } from '../Account.jsx'
+import { BRAND } from '../brand.js'
+import { pinHash, setKidMode } from '../kidmode.js'
+import { useAccount } from '../sync.js'
 import { DayPicker, Field, Icon, Modal, toast } from '../ui.jsx'
 import { KidFields } from './Setup.jsx'
 
 function KidModal({ kid, onClose }) {
-  const [k, setK] = useState(kid || { id: uid(), nick: '', avatar: 'n1', grade: '1' })
+  const [k, setK] = useState(kid || { id: uid(), nick: '', avatar: 'n1', grade: '1', tint: TINTS[getState().kids.length % TINTS.length].id })
   const save = () => { update((d) => { const i = d.kids.findIndex((x) => x.id === k.id); const clean = { ...k, nick: k.nick.trim() }; if (i >= 0) d.kids[i] = clean; else { d.kids.push(clean); ensureLoop(d, k.id) } }); onClose() }
   const remove = () => {
     update((d) => {
       d.kids = d.kids.filter((x) => x.id !== k.id); d.subjects = d.subjects.filter((x) => x.kidId !== k.id); d.items = d.items.filter((x) => x.kidId !== k.id)
-      d.loopLog = d.loopLog.filter((x) => x.kidId !== k.id); d.books = d.books.filter((x) => x.kidId !== k.id); d.samples = d.samples.filter((x) => x.kidId !== k.id); delete d.loop[k.id]
+      d.loopLog = d.loopLog.filter((x) => x.kidId !== k.id); d.books = d.books.filter((x) => x.kidId !== k.id); d.samples = d.samples.filter((x) => x.kidId !== k.id)
+      d.chores = d.chores.filter((x) => x.kidId !== k.id); d.spends = d.spends.filter((x) => x.kidId !== k.id); Object.keys(d.choreLog).forEach((key) => d.choreLog[key].kidId === k.id && delete d.choreLog[key])
+      d.shelf = d.shelf.filter((x) => x.kidId !== k.id); Object.keys(d.readLog).forEach((key) => d.readLog[key].kidId === k.id && delete d.readLog[key]); delete d.loop[k.id]
       Object.keys(d.attendance).forEach((key) => key.startsWith(k.id + '|') && delete d.attendance[key])
     }, { undoable: true })
     toast(`${k.nick} and their records were removed`, { label: 'Undo', fn: undo }); onClose()
@@ -27,8 +33,25 @@ function KidModal({ kid, onClose }) {
   )
 }
 
+function KidsModeCard({ s }) {
+  const [pin, setPin] = useState(''), [ask, setAsk] = useState(false)
+  const set = (patch) => update((d) => Object.assign(d.family, patch))
+  const enter = (kidId) => { if (!s.family.pin) return setAsk(true); setKidMode({ kidId }); location.hash = 'today' }
+  return (
+    <section className="card">
+      <h2>Kids mode</h2>
+      <p className="hint">Hand this device to a child. They can check things off and read, but not change the plan. Your PIN brings the full app back</p>
+      <div className="who-row">{s.kids.map((k) => <button key={k.id} className="btn" onClick={() => enter(k.id)}><Avatar id={k.avatar} size={28} /> {k.nick}</button>)}{s.kids.length > 1 && <button className="btn" onClick={() => enter(null)}><Icon name="users" size={20} /> All of them</button>}</div>
+      <label className="switch-row"><input type="checkbox" checked={!!s.family.approve} onChange={(e) => set({ approve: e.target.checked })} /> I say OK before a child's coins count</label>
+      <button className="btn small" onClick={() => setAsk(true)}>{s.family.pin ? 'Change the PIN' : 'Set a PIN'}</button>
+      {ask && <Modal title={s.family.pin ? 'New PIN' : 'Set a PIN first'} onClose={() => setAsk(false)}><form onSubmit={async (e) => { e.preventDefault(); set({ pin: await pinHash(pin) }); setPin(''); setAsk(false); toast('PIN saved') }}><p>Four numbers a child will not guess</p><input className="code-in" inputMode="numeric" autoComplete="off" aria-label="New PIN" maxLength={4} autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /><div className="modal-actions"><button className="btn primary" disabled={pin.length !== 4}>Save PIN</button></div></form></Modal>}
+    </section>
+  )
+}
+
 export default function More() {
   const s = useStore()
+  const { me } = useAccount()
   const [kidModal, setKidModal] = useState(null)
   const [subModal, setSubModal] = useState(null)
   const [hol, setHol] = useState({ start: '', end: '', label: '' })
@@ -54,7 +77,8 @@ export default function More() {
   }
   async function backup() {
     const photos = {}
-    for (const x of s.samples) { const b = await getPhoto(x.id).catch(() => null); if (b) photos[x.id] = await blobToDataURL(b) }
+    const ids = [...s.samples.map((x) => x.id), ...s.subjects.map((x) => x.cover), ...s.shelf.map((x) => x.cover)].filter(Boolean)
+    for (const id of ids) { const b = await getPhoto(id).catch(() => null); if (b) photos[id] = await blobToDataURL(b) }
     download(`homeschool-companion-backup-${today()}.json`, JSON.stringify({ app: 'nhc', v: 1, state: getState(), photos }), 'application/json')
   }
   async function restore(e) {
@@ -72,11 +96,19 @@ export default function More() {
     <div className="page more">
       <header className="page-head"><h1>More</h1></header>
 
+      <AccountCard />
+
       <section className="card">
         <h2>Kids</h2>
         <ul className="rec-list">{s.kids.map((k) => <li key={k.id}><Avatar id={k.avatar} size={40} /><span><strong>{k.nick}</strong><span>{gradeLabel(k.grade)}</span></span><button className="btn small" onClick={() => setKidModal(k)}>Edit</button></li>)}</ul>
         <button className="btn ghost" onClick={() => setKidModal('new')}><Icon name="plus" size={18} /> Add a child</button>
       </section>
+
+      <KidsModeCard s={s} />
+
+      {s.family.showLinks && (
+        <a className="card tests-link" href="#tests"><img src="./paige.jpg" alt="" width="56" height="56" /><span><strong>Free tests with Paige</strong><span className="hint">Find the right grade and save the results here</span></span><Icon name="right" /></a>
+      )}
 
       <section className="card">
         <h2>Subjects and curricula</h2>
@@ -85,8 +117,9 @@ export default function More() {
             <h3><Avatar id={k.avatar} size={24} /> {k.nick}</h3>
             <ul className="rec-list">
               {s.subjects.filter((x) => x.kidId === k.id).map((sub) => {
-                const done = s.items.filter((it) => it.subjectId === sub.id && it.done).length + s.loopLog.filter((l) => l.subjectId === sub.id).length
-                return (<li key={sub.id}><i className="dot" style={{ background: sub.color }} /><span><strong>{sub.name}</strong><span>{[sub.curriculum, sub.mode === 'loop' ? 'Loop' : sub.days.map((d) => DAY_NAMES[d]).join(' '), sub.plan.type !== 'open' ? `next: ${lessonTitle(sub, done) || 'finished'}` : ''].filter(Boolean).join(', ')}</span></span><button className="btn small" onClick={() => setSubModal({ subjectId: sub.id })}>Edit</button></li>)
+                const done = doneCount(s, sub)
+                const p = subjectProgress(s, sub)
+                return (<li key={sub.id}><i className="dot" style={{ background: sub.color }} /><span><strong>{sub.name}</strong><span>{[sub.curriculum, sub.mode === 'loop' ? 'Loop' : sub.days.map((d) => DAY_NAMES[d]).join(' '), sub.plan.type !== 'open' ? (p && p.done >= p.total ? 'finished' : `next: ${lessonTitle(sub, done) || 'finished'}`) : ''].filter(Boolean).join(', ')}</span>{p && p.done < p.total && <span className={`finish ${p.finish > s.family.yearEnd ? 'over' : ''}`}><progress value={p.done} max={p.total} aria-label={`${p.done} of ${p.total} lessons`} />{p.done} of {p.total}{p.finish ? `, finishes ${fmt(p.finish, { month: 'short', day: 'numeric', year: 'numeric' })}${p.finish > s.family.yearEnd ? ', after your last day' : ''}` : ''}</span>}</span><button className="btn small" onClick={() => setSubModal({ subjectId: sub.id })}>Edit</button></li>)
               })}
             </ul>
             <button className="btn ghost" onClick={() => setSubModal({ kidId: k.id })}><Icon name="plus" size={18} /> Add a subject for {k.nick}</button>
@@ -134,7 +167,7 @@ export default function More() {
 
       <section className="card">
         <h2>Your data</h2>
-        <p className="hint">Everything is saved on this device and belongs to you. Nothing is sent to Northridge. Take a backup now and then, and use it to move to another device</p>
+        <p className="hint">{me ? 'It belongs to you. The plan is saved in your account and on this device. Photos of work and book covers stay only on the device that took them, and the full backup includes them' : `Everything is saved on this device and belongs to you. Nothing is sent to ${BRAND.cards ? 'Northridge' : 'us'}. Take a backup now and then, and use it to move to another device`}</p>
         <div className="btn-wrap">
           <button className="btn" onClick={exportAttendance}>Attendance CSV</button>
           <button className="btn" onClick={exportLessons}>Completed lessons CSV</button>
@@ -149,19 +182,20 @@ export default function More() {
         </div>
       </section>
 
-      {NORTHRIDGE_LINKS.length > 0 && (
+      {BRAND.cards && NORTHRIDGE_LINKS.length > 0 && (
         <section className="card quiet">
           <label className="switch-row"><input type="checkbox" checked={s.family.showLinks} onChange={(e) => fam({ showLinks: e.target.checked })} /> Show Northridge links and suggestions</label>
           {s.family.showLinks && <ul className="links">{NORTHRIDGE_LINKS.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></li>)}</ul>}
         </section>
       )}
-      <p className="fine center">Northridge Homeschool Companion, preview build</p>
+      <p className="fine center">{BRAND.name}{BRAND.cards ? ', preview build' : ''}</p>
+      {!BRAND.cards && <p className="fine center legal"><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a><a href="./terms.html" target="_blank" rel="noopener">Terms</a></p>}
 
       {kidModal && <KidModal kid={kidModal === 'new' ? null : kidModal} onClose={() => setKidModal(null)} />}
       {subModal && <SubjectEditor {...subModal} onClose={() => setSubModal(null)} />}
       {confirmReset && (
-        <Modal title="Erase everything on this device" onClose={() => setConfirmReset(false)}>
-          <p>This removes every child, lesson, record and photo saved in this browser. It cannot be undone. Download a backup first if you might want it back</p>
+        <Modal title={me ? 'Erase everything, everywhere' : 'Erase everything on this device'} onClose={() => setConfirmReset(false)}>
+          <p>{me ? 'You are signed in, so this empties your family on every device, not only this one. It cannot be undone.' : 'This removes every child, lesson, record and photo saved in this browser. It cannot be undone.'} Download a backup first if you might want it back</p>
           <div className="modal-actions"><button className="btn" onClick={() => setConfirmReset(false)}>Keep my data</button><button className="btn danger" onClick={() => { clearPhotos().catch(() => {}); replaceState(blankState()); location.hash = '' }}>Erase everything</button></div>
         </Modal>
       )}

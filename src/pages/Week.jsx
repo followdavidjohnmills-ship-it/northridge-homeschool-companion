@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { Avatar } from '../avatars.jsx'
-import { addDays, dow, ensureLoop, fmt, isHoliday, itemLabel, lessonTitle, today, toggleItem, update, useStore, weekStart } from '../store.js'
-import { Icon, KidTabs, Modal, toast } from '../ui.jsx'
+import { addDays, choresFor, dow, ensureLoop, fmt, isHoliday, itemLabel, lessonTitle, tintOf, today, toggleItem, update, useStore, weekStart } from '../store.js'
+import { Check, Icon, KidTabs, Modal, toast } from '../ui.jsx'
 import { StartLesson } from './Lessons.jsx'
 
-function Chip({ item, label, kid, showKid, onOpen, overlay = false }) {
+function Chip({ item, label, onOpen, overlay = false }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id, disabled: overlay })
   return (
     <div ref={overlay ? undefined : setNodeRef} {...(overlay ? {} : listeners)} {...(overlay ? {} : attributes)} className={`chip ${item.done ? 'done' : ''} ${isDragging ? 'ghosted' : ''} ${overlay ? 'overlay' : ''}`} style={{ '--c': label.color }} onClick={onOpen}>
-      {showKid && kid && <Avatar id={kid.avatar} size={20} />}
       <span className="chip-text"><strong>{label.subject}</strong>{label.title && <span>{label.title}</span>}</span>
-      <span className="chip-grip" aria-hidden="true"><Icon name="grip" size={14} /></span>
+      <span onClick={(e) => e.stopPropagation()}><Check checked={item.done} onChange={() => !overlay && toggleItem(item.id)} label={`${label.subject} ${label.title}`} /></span>
     </div>
   )
 }
@@ -97,12 +96,27 @@ export default function Week() {
             const list = weekItems.filter((it) => it.date === d).sort(order)
             return (
               <DayCol key={d} date={d} isToday={d === today()} holiday={isHoliday(s, d)} off={!s.family.schoolDays.includes(dow(d))} count={list.length}>
-                {list.map((it) => <Chip key={it.id} item={it} label={itemLabel(s, it)} kid={s.kids.find((k) => k.id === it.kidId)} showKid={kidId === 'all'} onOpen={() => setOpenId(it.id)} />)}
+                {s.trips.filter((t) => t.date === d).map((t) => <p key={t.id} className="trip-tag"><b>Field trip</b> {t.place}</p>)}
+                {s.kids.filter((k) => kidId === 'all' || k.id === kidId).map((k) => {
+                  const mine = list.filter((it) => it.kidId === k.id)
+                  const chores = choresFor(s, k.id, d)
+                  if (!mine.length) return null
+                  const t = tintOf(s, k)
+                  const n = mine.filter((it) => it.done).length
+                  return (
+                    <div key={k.id} className="wk-kid" style={{ '--tint': t.bg, '--deep': t.deep }}>
+                      <header><Avatar id={k.avatar} size={24} /><b>{k.nick}</b><span>{n}/{mine.length}</span></header>
+                      <progress value={n} max={mine.length} aria-label={`${n} of ${mine.length} lessons done`} />
+                      {mine.map((it) => <Chip key={it.id} item={it} label={itemLabel(s, it)} onOpen={() => setOpenId(it.id)} />)}
+                      {chores.length > 0 && <small>{chores.length} {chores.length === 1 ? 'chore' : 'chores'}, {chores.filter((c) => c.done).length} done</small>}
+                    </div>
+                  )
+                })}
               </DayCol>
             )
           })}
         </div>
-        <DragOverlay dropAnimation={{ duration: 180 }}>{dragItem ? <Chip overlay item={dragItem} label={itemLabel(s, dragItem)} kid={s.kids.find((k) => k.id === dragItem.kidId)} showKid={kidId === 'all'} /> : null}</DragOverlay>
+        <DragOverlay dropAnimation={{ duration: 180 }}>{dragItem ? <Chip overlay item={dragItem} label={itemLabel(s, dragItem)} /> : null}</DragOverlay>
       </DndContext>
 
       <div className="loops">

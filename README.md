@@ -27,6 +27,28 @@ This is its own project. It shares no code, data or deployment with Paige.
   key and a printable version. The parent approves it before the child sees it, one tap puts it on
   Today, and results go to the portfolio. See `docs/make-a-lesson-handoff.md`.
 
+- **Four views of the schedule.** Board (To do, Doing, Done), Day by the clock, Week by child and Month.
+  Each child has a card color and each subject a picture, or a photo of the family's own book.
+  Cards drag between columns, run a timer, and lessons can carry a checklist and a note.
+- **Bookshelf.** Books with a reading plan show up on the board, get a finish date, and move to the
+  shelf and the Portfolio book log when they are done.
+- **Taking turns.** A chore can pass to a different child each week.
+- **Sample family.** On the first screen, for looking around. `VITE_DEMO=1 npm run build` opens in it.
+- **Rewards.** Chores, routines and one time errands with coins. Finished lessons earn coins too, and
+  each child spends them on rewards the parent sets. Avatars climb the Northridge mountain as the day
+  gets done. Coins are saved on each finished lesson, so changing a value never changes a balance.
+- **Finish dates.** Give numbered lessons a last number and More shows how far along the subject is,
+  the day it finishes, and a warning when that is after the last day of school.
+- **Free tests.** Links to Paige's free placement test and keeps the grade a parent picks for each
+  subject. The link carries only where it was tapped.
+
+## The real app: accounts and sync
+
+`server/` holds the standalone app: family accounts, live sync between devices, children's devices,
+password resets, a staff page and account deletion. It carries its own name and icon and is not
+connected to any Northridge system. See `server/README.md`. The GitHub Pages preview has no server and
+keeps everything on the device, as before.
+
 ## Rules this app follows
 
 - **Children:** nickname and avatar only. The app never asks for a child's real name,
@@ -34,7 +56,7 @@ This is its own project. It shares no code, data or deployment with Paige.
   four neutral. The printed summary leaves a blank line for the parent to hand write a
   legal name if an evaluator needs one.
 - **Parent owned data:** everything is stored on the parent's own device (browser storage
-  for records, IndexedDB for photos). There is no account and no tracking. The photo reader
+  for records, IndexedDB for photos). The preview has no account and no tracking. The photo reader
   runs on the device too. The one server call is Make a Lesson (`worker/`), which sends a lesson
   request and gets a lesson back. It never sends a child's nickname or details, and it keeps no
   uploads and no lessons, only a monthly count per family.
